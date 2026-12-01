@@ -2,6 +2,7 @@ package br.com.arenamatch.jsf.client;
 
 import br.com.arenamatch.dto.EventoAgendaDTO;
 import br.com.arenamatch.dto.OpcoesPartidaExternaDTO;
+import br.com.arenamatch.dto.PlacarPartidaExternaDTO;
 import br.com.arenamatch.dto.RegistroPartidaExternaDTO;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
@@ -20,5 +21,13 @@ public class PartidaExternaClient {
 
     public EventoAgendaDTO registrar(RegistroPartidaExternaDTO dto) {
         return restClient.post().uri("/api/partidas-externas").body(dto).retrieve().body(EventoAgendaDTO.class);
+    }
+
+    public EventoAgendaDTO informarPlacar(Long id, PlacarPartidaExternaDTO placar) {
+        return restClient.put().uri("/api/partidas-externas/{id}/placar", id).body(placar).retrieve().body(EventoAgendaDTO.class);
+    }
+
+    public EventoAgendaDTO cancelar(Long id) {
+        return restClient.put().uri("/api/partidas-externas/{id}/cancelamento", id).retrieve().body(EventoAgendaDTO.class);
     }
 }

@@ -149,6 +149,66 @@ class PartidaExternaRepositoryTest {
     }
 
     @Test
+    void cancelarLiberaHorarioBuscaEDesafiosEMantemHistorico() {
+        Time meu = criarTime();
+        Time adversario = criarTimeComAgenda();
+        meu.setLatitude(-23.5);
+        meu.setLongitude(-46.6);
+        adversario.setLatitude(-23.5);
+        adversario.setLongitude(-46.6);
+        adversario.setMandoCampo(true);
+        agendar(meu, "Sábado", "12:00", "14:00");
+        LocalDate data = LocalDate.now().with(java.time.temporal.TemporalAdjusters.next(java.time.DayOfWeek.SATURDAY));
+        autenticar(adversario.getResponsavel().getEmail());
+        var dto = dados();
+        dto.setData(data);
+        var evento = service.registrar(dto);
+        em.flush();
+        assertTrue(partidas.existeConflito(adversario.getId(), Modalidade.FUTEBOL_CAMPO, data.atTime(12, 0), data.atTime(14, 0)));
+        assertTrue(times.buscarPorLocalizacaoEDia(-23.5, -46.6, 10d, null, meu.getId(), data,
+                "Sábado", false, "ESPORTE", "FUTEBOL_CAMPO").isEmpty());
+
+        assertEquals(SituacaoPartidaExterna.CANCELADO, service.cancelar(evento.getIdPartidaExterna()).getSituacaoRegistroManual());
+        em.flush();
+        em.clear();
+        assertFalse(partidas.existeConflito(adversario.getId(), Modalidade.FUTEBOL_CAMPO, data.atTime(12, 0), data.atTime(14, 0)));
+        assertFalse(partidas.existsByTimeIdAndModalidadeAndCanceladaEmIsNullAndDataHoraInicioBetween(
+                adversario.getId(), Modalidade.FUTEBOL_CAMPO, data.atStartOfDay(), data.atTime(23, 59, 59)));
+        assertEquals(1, times.buscarPorLocalizacaoEDia(-23.5, -46.6, 10d, null, meu.getId(), data,
+                "Sábado", false, "ESPORTE", "FUTEBOL_CAMPO").size());
+        assertTrue(partidas.findById(evento.getIdPartidaExterna()).orElseThrow().getCanceladaEm() != null, "registro preservado");
+        assertTrue(agendaService.buscarJogosAgendadosFuturos(adversario.getId()).isEmpty());
+        var dia = agendaService.montarCalendario(adversario.getId(), data, 1).getFirst();
+        assertTrue(dia.isTemCancelado());
+        assertFalse(dia.isTemJogoConfirmado());
+        // O horário livre aceita um novo registro.
+        var novo = dados();
+        novo.setData(data);
+        assertNotNull(service.registrar(novo).getIdPartidaExterna());
+    }
+
+    @Test
+    void placarInformadoDepoisFicaGravadoEPodeSerCorrigido() {
+        Time time = criarTimeComAgenda();
+        autenticar(time.getResponsavel().getEmail());
+        var passado = dados();
+        passado.setData(LocalDate.now().minusDays(4));
+        Long id = service.registrar(passado).getIdPartidaExterna();
+        service.informarPlacar(id, new br.com.arenamatch.dto.PlacarPartidaExternaDTO(0, 0));
+        em.flush();
+        em.clear();
+        PartidaExterna partida = partidas.findById(id).orElseThrow();
+        assertEquals(0, partida.getGolsMandante());
+        assertEquals(0, partida.getGolsVisitante());
+        assertNotNull(partida.getPlacarInformadoEm());
+        assertEquals(SituacaoPartidaExterna.REALIZADO, service.informarPlacar(id,
+                new br.com.arenamatch.dto.PlacarPartidaExternaDTO(2, 1)).getSituacaoRegistroManual());
+        em.flush();
+        em.clear();
+        assertEquals(2, partidas.findById(id).orElseThrow().getGolsMandante());
+    }
+
+    @Test
     void bancoRejeitaPlacarIncompleto() {
         Time time = criarTimeComAgenda();
         autenticar(time.getResponsavel().getEmail());

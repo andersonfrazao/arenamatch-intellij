@@ -1,6 +1,7 @@
 package br.com.arenamatch.service;
 
 import br.com.arenamatch.dto.HorarioAgendaTimeDTO;
+import br.com.arenamatch.dto.PlacarPartidaExternaDTO;
 import br.com.arenamatch.dto.RegistroPartidaExternaDTO;
 import br.com.arenamatch.entity.*;
 import br.com.arenamatch.enums.*;
@@ -423,5 +424,104 @@ class PartidaExternaServiceTest {
         dto.setCategoria(null);
         assertThrows(ResponseStatusException.class, () -> service.registrar(dto));
         verifyNoInteractions(partidas, adversarios);
+    }
+
+    // --- ARENA-71: placar posterior, correção e cancelamento ---
+
+    private PartidaExterna partidaRegistrada(LocalDate data, MandoPartida mando) {
+        PartidaExterna partida = new PartidaExterna();
+        partida.setId(70L);
+        partida.setTime(time);
+        partida.setNomeAdversario("União da Vila");
+        partida.setModalidade(Modalidade.FUTEBOL_CAMPO);
+        partida.setCategoria(Categoria.ESPORTE);
+        partida.setMando(mando);
+        partida.setDataHoraInicio(data.atTime(12, 0));
+        partida.setDataHoraFim(data.atTime(14, 0));
+        when(partidas.findByIdAndTimeId(70L, 10L)).thenReturn(Optional.of(partida));
+        return partida;
+    }
+
+    @Test
+    void informaPlacarDepoisEMantemOsNomesDoConfronto() {
+        autenticar();
+        PartidaExterna partida = partidaRegistrada(LocalDate.now().minusDays(1), MandoPartida.VISITANTE);
+        // Mocidade FC visitante faz 2 e o União da Vila (mandante) faz 1: União da Vila 1 x 2 Mocidade FC.
+        var evento = service.informarPlacar(70L, new PlacarPartidaExternaDTO(1, 2));
+        assertEquals(SituacaoPartidaExterna.REALIZADO, evento.getSituacaoRegistroManual());
+        assertEquals("União da Vila", evento.getNomeTimeMandante());
+        assertEquals(1, evento.getGolsMandante());
+        assertEquals("Mocidade FC", evento.getNomeTimeVisitante());
+        assertEquals(2, evento.getGolsVisitante());
+        assertNotNull(partida.getPlacarInformadoEm());
+        verify(entityManager).lock(partida, jakarta.persistence.LockModeType.PESSIMISTIC_WRITE);
+    }
+
+    @Test
+    void corrigePlacarEReenvioIgualNaoAlteraORegistro() {
+        autenticar();
+        PartidaExterna partida = partidaRegistrada(LocalDate.now().minusDays(1), MandoPartida.MANDANTE);
+        service.informarPlacar(70L, new PlacarPartidaExternaDTO(0, 0));
+        assertEquals(0, partida.getGolsMandante());
+        var primeiroRegistro = partida.getPlacarInformadoEm();
+        service.informarPlacar(70L, new PlacarPartidaExternaDTO(0, 0));
+        assertSame(primeiroRegistro, partida.getPlacarInformadoEm(), "reenvio igual não muda nada");
+        var evento = service.informarPlacar(70L, new PlacarPartidaExternaDTO(3, 1));
+        assertEquals(3, evento.getGolsMandante());
+        assertEquals(1, evento.getGolsVisitante());
+        verify(partidas, never()).save(any());
+    }
+
+    @Test
+    void recusaPlacarIncompletoForaDoLimiteFuturoOuDeOutroTime() {
+        autenticar();
+        partidaRegistrada(LocalDate.now().plusDays(2), MandoPartida.MANDANTE);
+        assertEquals(HttpStatus.BAD_REQUEST, assertThrows(ResponseStatusException.class,
+                () -> service.informarPlacar(70L, new PlacarPartidaExternaDTO(1, null))).getStatusCode());
+        assertEquals(HttpStatus.BAD_REQUEST, assertThrows(ResponseStatusException.class,
+                () -> service.informarPlacar(70L, new PlacarPartidaExternaDTO(1, 0))).getStatusCode());
+        assertEquals(HttpStatus.NOT_FOUND, assertThrows(ResponseStatusException.class,
+                () -> service.informarPlacar(99L, new PlacarPartidaExternaDTO(1, 0))).getStatusCode());
+        PartidaExterna passada = partidaRegistrada(LocalDate.now().minusDays(1), MandoPartida.MANDANTE);
+        assertEquals(HttpStatus.BAD_REQUEST, assertThrows(ResponseStatusException.class,
+                () -> service.informarPlacar(70L, new PlacarPartidaExternaDTO(100, 0))).getStatusCode());
+        assertNull(passada.getGolsMandante());
+    }
+
+    @Test
+    void cancelaEmQualquerSituacaoMantemHistoricoESegundoCancelamentoNaoMudaNada() {
+        autenticar();
+        PartidaExterna partida = partidaRegistrada(LocalDate.now().minusDays(1), MandoPartida.VISITANTE);
+        partida.setGolsMandante(1);
+        partida.setGolsVisitante(2);
+        var evento = service.cancelar(70L);
+        assertEquals(SituacaoPartidaExterna.CANCELADO, evento.getSituacaoRegistroManual());
+        assertEquals(1, evento.getGolsMandante(), "o placar continua no histórico");
+        var canceladaEm = partida.getCanceladaEm();
+        assertNotNull(canceladaEm);
+        service.cancelar(70L);
+        assertSame(canceladaEm, partida.getCanceladaEm());
+        assertEquals(HttpStatus.CONFLICT, assertThrows(ResponseStatusException.class,
+                () -> service.informarPlacar(70L, new PlacarPartidaExternaDTO(3, 0))).getStatusCode());
+        verify(partidas, never()).delete(any());
+    }
+
+    @Test
+    void cancelamentoSoPeloTimeProprietario() {
+        autenticar();
+        assertEquals(HttpStatus.NOT_FOUND, assertThrows(ResponseStatusException.class,
+                () -> service.cancelar(123L)).getStatusCode());
+        verify(partidas).findByIdAndTimeId(123L, 10L);
+    }
+
+    @Test
+    void registroRetroativoComPlacarGuardaQuandoOPlacarFoiInformado() {
+        autenticar();
+        permitirPersistencia();
+        dto.setData(LocalDate.now().minusDays(2));
+        dto.setGolsMandante(2);
+        dto.setGolsVisitante(2);
+        service.registrar(dto);
+        assertNotNull(partidaSalva().getPlacarInformadoEm());
     }
 }

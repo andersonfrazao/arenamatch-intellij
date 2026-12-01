@@ -247,7 +247,7 @@ public class PartidaExternaService {
             conferirReenvio(existente.get(), dto, inicio, fim);
             return converterParaEvento(existente.get());
         }
-        validarPlacar(dto, inicio);
+        validarPlacar(dto.getGolsMandante(), dto.getGolsVisitante(), inicio);
         validarDisponibilidade(time.getId(), dto, inicio, fim);
 
         String nome = dto.getNomeAdversario();
@@ -270,6 +270,7 @@ public class PartidaExternaService {
         partida.setMando(mandoDoTime(time));
         partida.setGolsMandante(dto.getGolsMandante());
         partida.setGolsVisitante(dto.getGolsVisitante());
+        partida.setPlacarInformadoEm(dto.getGolsMandante() == null ? null : LocalDateTime.now());
         partida.setDataHoraInicio(inicio);
         partida.setDataHoraFim(fim);
         partida.setNomeCampo(dto.getNomeCampo());
@@ -286,6 +287,55 @@ public class PartidaExternaService {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Jogo não encontrado na sua agenda.")));
     }
 
+    /**
+     * Informa ou corrige o placar de um jogo registrado pelo próprio time (ARENA-71). Não há
+     * confirmação do adversário: o resultado é do representante do time proprietário e nunca
+     * entra no ranking oficial. Reenviar o mesmo placar não muda nada (operação idempotente).
+     */
+    @Transactional
+    public EventoAgendaDTO informarPlacar(Long id, PlacarPartidaExternaDTO placar) {
+        if (placar == null || placar.getGolsMandante() == null || placar.getGolsVisitante() == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Informe os gols dos dois times. Para empate sem gols, preencha 0 nos dois campos.");
+        }
+        PartidaExterna partida = buscarParaAlterar(id);
+        if (partida.getCanceladaEm() != null) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Este jogo foi cancelado. Não é possível informar o placar.");
+        }
+        validarPlacar(placar.getGolsMandante(), placar.getGolsVisitante(), partida.getDataHoraInicio());
+        boolean mesmoPlacar = Objects.equals(partida.getGolsMandante(), placar.getGolsMandante())
+                && Objects.equals(partida.getGolsVisitante(), placar.getGolsVisitante());
+        if (!mesmoPlacar) {
+            partida.setGolsMandante(placar.getGolsMandante());
+            partida.setGolsVisitante(placar.getGolsVisitante());
+            partida.setPlacarInformadoEm(LocalDateTime.now());
+        }
+        return converterParaEvento(partida);
+    }
+
+    /**
+     * Cancela um jogo registrado pelo próprio time (ARENA-71), em qualquer situação. O registro e o
+     * placar ficam no histórico, mas o jogo deixa de ocupar o horário (conflito, busca e desafios) e
+     * de contar nos indicadores. Cancelar de novo não muda nada (operação idempotente).
+     */
+    @Transactional
+    public EventoAgendaDTO cancelar(Long id) {
+        PartidaExterna partida = buscarParaAlterar(id);
+        if (partida.getCanceladaEm() == null) {
+            partida.setCanceladaEm(LocalDateTime.now());
+        }
+        return converterParaEvento(partida);
+    }
+
+    /** Só o time dono do registro altera o jogo; o lock serializa placar e cancelamento simultâneos. */
+    private PartidaExterna buscarParaAlterar(Long id) {
+        Long timeId = buscarTimeAutenticado().getId();
+        PartidaExterna partida = partidas.findByIdAndTimeId(id, timeId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Jogo não encontrado na sua agenda."));
+        entityManager.lock(partida, LockModeType.PESSIMISTIC_WRITE);
+        return partida;
+    }
+
     public List<EventoAgendaDTO> buscarEventos(Long timeId, LocalDate inicio, LocalDate fim) {
         validarAcessoAoTime(timeId);
         return partidas.findByTimeIdAndDataHoraInicioBetweenOrderByDataHoraInicioAsc(
@@ -295,7 +345,7 @@ public class PartidaExternaService {
 
     public List<ProximoJogoDTO> buscarProximosJogos(Long timeId) {
         validarAcessoAoTime(timeId);
-        return partidas.findByTimeIdAndDataHoraInicioGreaterThanEqualOrderByDataHoraInicioAsc(
+        return partidas.findByTimeIdAndCanceladaEmIsNullAndDataHoraInicioGreaterThanEqualOrderByDataHoraInicioAsc(
                 timeId, LocalDate.now().atStartOfDay()).stream().map(partida -> {
                     EventoAgendaDTO evento = converterParaEvento(partida);
                     ProximoJogoDTO dto = new ProximoJogoDTO();
@@ -336,15 +386,21 @@ public class PartidaExternaService {
         dto.setMensagem(partida.getObservacoes());
         SituacaoPartidaExterna situacao = calcularSituacao(partida);
         dto.setSituacaoRegistroManual(situacao);
-        dto.setPassouDaHora(situacao != SituacaoPartidaExterna.AGENDADO);
+        dto.setPassouDaHora(!partida.getDataHoraInicio().isAfter(LocalDateTime.now()));
         dto.setStatusPlacar(situacao == SituacaoPartidaExterna.REALIZADO ? "INFORMADO" : "PENDENTE");
         dto.setGolsMandante(partida.getGolsMandante());
         dto.setGolsVisitante(partida.getGolsVisitante());
         return dto;
     }
 
-    /** Mesma regra das partidas oficiais na agenda: depois do horário de início, o jogo aguarda o placar. */
+    /**
+     * Mesma regra das partidas oficiais na agenda: depois do horário de início, o jogo aguarda o placar.
+     * Calculada a cada leitura, então a virada do horário aparece sem tarefa agendada. O cancelamento vale sempre.
+     */
     private SituacaoPartidaExterna calcularSituacao(PartidaExterna partida) {
+        if (partida.getCanceladaEm() != null) {
+            return SituacaoPartidaExterna.CANCELADO;
+        }
         if (partida.getDataHoraInicio().isAfter(LocalDateTime.now())) {
             return SituacaoPartidaExterna.AGENDADO;
         }
@@ -353,9 +409,7 @@ public class PartidaExternaService {
                 : SituacaoPartidaExterna.AGUARDANDO_PLACAR;
     }
 
-    private void validarPlacar(RegistroPartidaExternaDTO dto, LocalDateTime inicio) {
-        Integer golsMandante = dto.getGolsMandante();
-        Integer golsVisitante = dto.getGolsVisitante();
+    private void validarPlacar(Integer golsMandante, Integer golsVisitante, LocalDateTime inicio) {
         if (golsMandante == null && golsVisitante == null) {
             return;
         }

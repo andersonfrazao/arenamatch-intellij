@@ -264,9 +264,17 @@ O fluxo permite registrar jogos combinados fora da plataforma, futuros ou retroa
 - A chave UUID por time torna o reenvio idempotente. Repetir a chave com os mesmos dados retorna o registro existente. Dados diferentes produzem conflito 409.
 - O lock do time serializa cadastros concorrentes. O serviço verifica sobreposição com jogos externos da mesma modalidade e jogo oficial confirmado da mesma modalidade no dia.
 - O placar opcional aceita os dois valores juntos, de 0 a 99. Empate sem gols exige preenchimento explícito de ambos os zeros. O início da partida deve ter ocorrido para aceitar o placar.
-- A situação é calculada como `AGENDADO`, `AGUARDANDO_PLACAR` ou `REALIZADO`. O calendário aproveita esses estados para suas legendas.
+- A situação é calculada como `AGENDADO`, `AGUARDANDO_PLACAR`, `REALIZADO` ou `CANCELADO` (este último quando `cancelada_em` está preenchida, em qualquer data). O cálculo acontece a cada leitura, então a passagem do horário aparece sem tarefa agendada. O calendário aproveita esses estados para suas legendas (cancelado = marca vermelha).
 
-As estatísticas oficiais e o ranking são derivados da tabela `partida`. O placar manual fica armazenado em `partida_externa`, com apresentação própria na agenda. Os endpoints atuais desse recurso oferecem criação, consulta de opções e leitura individual.
+#### 3.6.1. Placar posterior, correção e cancelamento (ARENA-71)
+
+- `PUT /api/partidas-externas/{id}/placar` (`PlacarPartidaExternaDTO`: `golsMandante`, `golsVisitante`) informa ou corrige o placar. Só o time dono do registro (`findByIdAndTimeId`), sem confirmação do adversário, e só depois do início do jogo. Os gols seguem o confronto, e a tela mostra o nome de cada time no rótulo do campo. Reenviar o mesmo placar não altera nada; `placar_informado_em` guarda a data do último lançamento.
+- `PUT /api/partidas-externas/{id}/cancelamento` cancela o jogo em qualquer situação. O registro e o placar ficam no histórico (`cancelada_em`), e cancelar de novo não muda nada. Jogo cancelado não aceita placar (409).
+- Jogo cancelado não ocupa o horário: fica fora de `existeConflito`, da checagem de desafios (`existsByTimeIdAndModalidadeAndCanceladaEmIsNullAndDataHoraInicioBetween`), da busca (`TimeRepository`, `cancelada_em IS NULL`) e da lista "Jogos marcados". **Indicadores e scout (ARENA-72) devem considerar só `cancelada_em IS NULL`.**
+- Placar e cancelamento travam a linha da partida (`PESSIMISTIC_WRITE`), para as duas operações não se cruzarem.
+- Na Minha Agenda (`MinhaAgendaBean`): "Fim de jogo! Informe o placar" no jogo aguardando placar; "Corrigir placar" no realizado; "Cancelar jogo" com confirmação em todos os não cancelados. Os campos de cada cartão ficam num mapa por jogo (`placarManual(evento)`).
+
+As estatísticas oficiais e o ranking são derivados da tabela `partida`. O placar manual fica armazenado em `partida_externa`, com apresentação própria na agenda. Os endpoints desse recurso oferecem criação, consulta de opções, leitura individual, placar e cancelamento.
 
 ### 3.7. Ligas, chat, notificações e tarefas
 
@@ -339,6 +347,7 @@ Os scripts ficam em `src/main/resources/db/migration`. A árvore analisada cont�
 | `V70.0__ARENA_70_registrar_partidas_externas.sql` | Adversários e partidas externas, sequences, auditoria, idempotência e índices |
 | `V70.1__ARENA_70_placar_partida_externa.sql` | Placar opcional, preenchimento conjunto e limites de 0 a 99, presente nas alterações locais |
 | `V70.2__ARENA_70_campo_taxa_opcionais_partida_externa.sql` | `nome_campo` e `valor_taxa` aceitam nulo (visitante sem dados do mandante; mandante sem campo ou taxa no cadastro) |
+| `V71.0__ARENA_71_placar_cancelamento_partida_externa.sql` | `cancelada_em` e `placar_informado_em` em `partida_externa`, com índice parcial dos jogos ativos |
 
 ### 4.3. Convenção das próximas migrations
 

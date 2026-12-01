@@ -188,11 +188,13 @@
                              pelo horário e pelo placar; as cores seguem a legenda do calendário. -->
                         <ui:fragment rendered="#{evento.registroManual}">
                         <li class="agenda-evento agenda-evento--manual agenda-evento--#{evento.situacaoRegistroManual eq 'AGENDADO' ? 'jogo'
-                                    : (evento.situacaoRegistroManual eq 'REALIZADO' ? 'placar-confirmado' : 'placar-pendente')}">
+                                    : (evento.situacaoRegistroManual eq 'REALIZADO' ? 'placar-confirmado'
+                                    : (evento.situacaoRegistroManual eq 'CANCELADO' ? 'cancelado' : 'placar-pendente'))}">
                             <div class="agenda-evento-topo">
                                 <p class="agenda-evento-status">
                                     <i class="fas #{evento.situacaoRegistroManual eq 'AGENDADO' ? 'fa-check-circle'
-                                                  : (evento.situacaoRegistroManual eq 'REALIZADO' ? 'fa-flag-checkered' : 'fa-clipboard-list')}" aria-hidden="true"></i>
+                                                  : (evento.situacaoRegistroManual eq 'REALIZADO' ? 'fa-flag-checkered'
+                                                  : (evento.situacaoRegistroManual eq 'CANCELADO' ? 'fa-ban' : 'fa-clipboard-list'))}" aria-hidden="true"></i>
                                     #{evento.situacaoRegistroManual.descricao}
                                 </p>
                                 <span class="agenda-evento-origem"><i class="fas fa-user-pen" aria-hidden="true"></i> Registrado por você</span>
@@ -230,7 +232,7 @@
                                 <span class="am-chip"><i class="fas #{evento.posicaoMeuTime eq 'Mandante' ? 'fa-house' : 'fa-bus'}" aria-hidden="true"></i> Seu time: #{evento.posicaoMeuTime}</span>
                             </div>
 
-                            <ui:fragment rendered="#{evento.situacaoRegistroManual eq 'REALIZADO'}">
+                            <ui:fragment rendered="#{evento.situacaoRegistroManual eq 'REALIZADO' and minhaAgendaBean.idManualCorrigindoPlacar ne evento.idPartidaExterna}">
                                 <div class="agenda-placar agenda-placar--final">
                                     <p class="agenda-placar-titulo"><i class="fas fa-trophy" aria-hidden="true"></i> Placar final</p>
                                     <div class="agenda-placar-resultado">
@@ -242,8 +244,56 @@
                                         </span>
                                         <span class="agenda-placar-nome">#{evento.nomeTimeVisitante}</span>
                                     </div>
+                                    <p:commandButton value="Corrigir placar" icon="fas fa-pen"
+                                                     action="#{minhaAgendaBean.corrigirPlacarManual(evento)}" process="@this"
+                                                     update=":formAgenda:painelDetalhes"
+                                                     styleClass="ui-button-outlined agenda-btn-bloco"/>
                                 </div>
                             </ui:fragment>
+
+                            <!-- ARENA-71: placar do jogo registrado. Só o próprio time informa e corrige,
+                                 sem confirmação do adversário. Os campos seguem a ordem do confronto
+                                 (mandante x visitante), com o nome de cada time no rótulo, e ficam num
+                                 mapa por jogo no bean (placarManual), para um cartão não apagar o outro. -->
+                            <h:panelGroup id="placarManual" layout="block" styleClass="agenda-placar agenda-placar--pendente"
+                                          rendered="#{evento.situacaoRegistroManual eq 'AGUARDANDO_PLACAR'
+                                                      or (evento.situacaoRegistroManual eq 'REALIZADO' and minhaAgendaBean.idManualCorrigindoPlacar eq evento.idPartidaExterna)}">
+                                <p class="agenda-placar-titulo">
+                                    <i class="fas #{evento.situacaoRegistroManual eq 'REALIZADO' ? 'fa-pen' : 'fa-stopwatch'}" aria-hidden="true"></i>
+                                    #{evento.situacaoRegistroManual eq 'REALIZADO' ? 'Corrigir placar' : 'Fim de jogo! Informe o placar'}
+                                </p>
+                                <p class="agenda-placar-texto">Só o seu time informa este placar. Ele não precisa da confirmação do adversário e não conta no ranking oficial.</p>
+                                <div class="agenda-placar-campos">
+                                    <div class="agenda-placar-time">
+                                        <p:outputLabel for="golsMandanteManual" value="#{evento.nomeTimeMandante}" styleClass="agenda-placar-nome"/>
+                                        <p:inputNumber id="golsMandanteManual" value="#{minhaAgendaBean.placarManual(evento).golsMandante}"
+                                                       decimalPlaces="0" minValue="0" maxValue="99" inputStyleClass="agenda-placar-input"
+                                                       pt:inputmode="numeric"/>
+                                    </div>
+                                    <span class="agenda-placar-x" aria-hidden="true">x</span>
+                                    <div class="agenda-placar-time">
+                                        <p:outputLabel for="golsVisitanteManual" value="#{evento.nomeTimeVisitante}" styleClass="agenda-placar-nome"/>
+                                        <p:inputNumber id="golsVisitanteManual" value="#{minhaAgendaBean.placarManual(evento).golsVisitante}"
+                                                       decimalPlaces="0" minValue="0" maxValue="99" inputStyleClass="agenda-placar-input"
+                                                       pt:inputmode="numeric"/>
+                                    </div>
+                                </div>
+                                <ui:fragment rendered="#{evento.situacaoRegistroManual eq 'AGUARDANDO_PLACAR'}">
+                                    <p class="agenda-placar-texto">Ainda não sabe o resultado? Pode deixar para depois: o jogo fica como "Aguardando placar".</p>
+                                </ui:fragment>
+                                <div class="agenda-acoes">
+                                    <ui:fragment rendered="#{evento.situacaoRegistroManual eq 'REALIZADO'}">
+                                        <p:commandButton value="Voltar" action="#{minhaAgendaBean.desistirCorrecaoPlacar()}" process="@this"
+                                                         update=":formAgenda:painelDetalhes"
+                                                         styleClass="ui-button-secondary ui-button-outlined"/>
+                                    </ui:fragment>
+                                    <p:commandButton value="Salvar placar" icon="fas fa-check"
+                                                     action="#{minhaAgendaBean.salvarPlacarManual(evento)}"
+                                                     process="@this placarManual"
+                                                     update=":formAgenda :globalForm:msgs"
+                                                     styleClass="ui-button-success"/>
+                                </div>
+                            </h:panelGroup>
 
                             <dl class="agenda-dados">
                                 <div>
@@ -278,13 +328,35 @@
                                 </blockquote>
                             </ui:fragment>
 
-                            <ui:fragment rendered="#{evento.situacaoRegistroManual eq 'AGENDADO'}">
+                            <!-- ARENA-71: cancelar mantém o registro no histórico e libera o horário. -->
+                            <h:panelGroup id="cancelamentoManual" layout="block" styleClass="agenda-cancelamento"
+                                          rendered="#{minhaAgendaBean.idManualEmCancelamento eq evento.idPartidaExterna and evento.situacaoRegistroManual ne 'CANCELADO'}">
+                                <p class="agenda-placar-titulo"><i class="fas fa-exclamation-triangle" aria-hidden="true"></i> Cancelar este jogo?</p>
+                                <p class="agenda-placar-texto">O registro continua no histórico da agenda, mas sai dos jogos marcados e libera o horário para buscas e desafios.</p>
                                 <div class="agenda-acoes">
-                                    <p:commandButton type="button" value="Gerar flyer" icon="fas fa-image"
-                                                     onclick="ArenaMatchFlyer.gerar(this); return false;"
-                                                     pt:data-flyer-background="#{resource['images:flyer-login-bg.jpg']}&amp;v=20260821-2"
-                                                     pt:data-flyer-logo="#{resource['images:logo-arena-match.png']}&amp;v=20260821-2"
-                                                     styleClass="ui-button-outlined agenda-btn-flyer"/>
+                                    <p:commandButton value="Voltar" action="#{minhaAgendaBean.desistirCancelamentoManual()}" process="@this"
+                                                     update=":formAgenda:painelDetalhes"
+                                                     styleClass="ui-button-secondary ui-button-outlined"/>
+                                    <p:commandButton value="Cancelar jogo" icon="fas fa-ban"
+                                                     action="#{minhaAgendaBean.confirmarCancelamentoManual(evento)}" process="@this"
+                                                     update=":formAgenda :globalForm:msgs"
+                                                     styleClass="ui-button-danger"/>
+                                </div>
+                            </h:panelGroup>
+
+                            <ui:fragment rendered="#{evento.situacaoRegistroManual ne 'CANCELADO' and minhaAgendaBean.idManualEmCancelamento ne evento.idPartidaExterna}">
+                                <div class="agenda-acoes">
+                                    <ui:fragment rendered="#{evento.situacaoRegistroManual eq 'AGENDADO'}">
+                                        <p:commandButton type="button" value="Gerar flyer" icon="fas fa-image"
+                                                         onclick="ArenaMatchFlyer.gerar(this); return false;"
+                                                         pt:data-flyer-background="#{resource['images:flyer-login-bg.jpg']}&amp;v=20260821-2"
+                                                         pt:data-flyer-logo="#{resource['images:logo-arena-match.png']}&amp;v=20260821-2"
+                                                         styleClass="ui-button-outlined agenda-btn-flyer"/>
+                                    </ui:fragment>
+                                    <p:commandButton value="Cancelar jogo" icon="fas fa-ban"
+                                                     action="#{minhaAgendaBean.prepararCancelamentoManual(evento)}" process="@this"
+                                                     update=":formAgenda:painelDetalhes"
+                                                     styleClass="ui-button-danger ui-button-outlined"/>
                                 </div>
                             </ui:fragment>
                         </li>

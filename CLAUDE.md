@@ -68,7 +68,7 @@ O plano pertence ao `Usuario` (`planoAssinatura` + `statusPagamento` + `dataExpi
 - **Nunca altere nem renomeie uma migration já aplicada** em DEV/homologação/produção: crie a próxima sequência.
 - Enums são gravados como texto (`EnumType.STRING`). Não renomeie valores persistidos. `CategoriaDTO` ainda aceita o **ordinal**, então não reordene `Categoria`.
 - Dinheiro em código novo usa `BigDecimal` (`NUMERIC(12,2)`). `Time.valorTaxa` é `Double` legado; converta ao ler.
-- A modalidade de uma partida é imutável (trigger no banco). O ranking oficial vem só de `partida` com placar `CONFIRMADO`; jogos registrados manualmente (`partida_externa`) **nunca** pontuam no ranking oficial.
+- A modalidade de uma partida é imutável (trigger no banco). O ranking oficial vem só de `partida` com placar `CONFIRMADO`; jogos registrados manualmente (`partida_externa`) **nunca** pontuam no ranking oficial. Jogo registrado cancelado (`cancelada_em` preenchida) fica no histórico, mas não ocupa horário nem entra em indicadores: toda consulta de ocupação ou estatística filtra `cancelada_em IS NULL`.
 - Testes de repositório usam PostgreSQL real e descartável, habilitados por variável de ambiente (`ARENA67_TEST_DB_*`, `ARENA70_TEST_DB_*`). Suba um container temporário (ex.: `postgres:15` em porta livre). Nunca aponte para o banco de desenvolvimento ou de produção.
 
 ## Framework de UI e CSS

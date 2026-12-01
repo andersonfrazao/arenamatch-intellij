@@ -75,6 +75,7 @@ public interface TimeRepository extends JpaRepository<Time, Long> {
                 WHERE externa.id_time = t.id
                 AND DATE(externa.data_hora_inicio) = :dataBusca
                 AND externa.modalidade = :modalidade
+                AND externa.cancelada_em IS NULL
             )
             AND NOT EXISTS (
                 SELECT 1 FROM partida p 

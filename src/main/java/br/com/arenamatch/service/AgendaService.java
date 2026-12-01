@@ -100,6 +100,8 @@ public class AgendaService {
                     || temSituacao(externos, SituacaoPartidaExterna.AGUARDANDO_PLACAR));
             diaDto.setTemJogoRealizado(diaDto.isTemJogoRealizado()
                     || temSituacao(externos, SituacaoPartidaExterna.REALIZADO));
+            diaDto.setTemCancelado(diaDto.isTemCancelado()
+                    || temSituacao(externos, SituacaoPartidaExterna.CANCELADO));
             calendario.add(diaDto);
         }
 

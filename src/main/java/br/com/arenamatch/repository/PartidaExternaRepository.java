@@ -17,15 +17,17 @@ public interface PartidaExternaRepository extends JpaRepository<PartidaExterna, 
     List<PartidaExterna> findByTimeIdAndDataHoraInicioBetweenOrderByDataHoraInicioAsc(
             Long timeId, LocalDateTime inicio, LocalDateTime fim);
 
-    List<PartidaExterna> findByTimeIdAndDataHoraInicioGreaterThanEqualOrderByDataHoraInicioAsc(
+    /** Próximos jogos ativos (a lista "Jogos marcados" não mostra os cancelados). */
+    List<PartidaExterna> findByTimeIdAndCanceladaEmIsNullAndDataHoraInicioGreaterThanEqualOrderByDataHoraInicioAsc(
             Long timeId, LocalDateTime inicio);
 
-    boolean existsByTimeIdAndModalidadeAndDataHoraInicioBetween(
+    /** Ocupação do dia para desafios: jogo cancelado libera a data (ARENA-71). */
+    boolean existsByTimeIdAndModalidadeAndCanceladaEmIsNullAndDataHoraInicioBetween(
             Long timeId, Modalidade modalidade, LocalDateTime inicio, LocalDateTime fim);
 
     @Query("""
             select count(p) > 0 from PartidaExterna p
-            where p.time.id = :timeId and p.modalidade = :modalidade
+            where p.time.id = :timeId and p.modalidade = :modalidade and p.canceladaEm is null
               and p.dataHoraInicio < :fim and p.dataHoraFim > :inicio
             """)
     boolean existeConflito(@Param("timeId") Long timeId, @Param("modalidade") Modalidade modalidade,

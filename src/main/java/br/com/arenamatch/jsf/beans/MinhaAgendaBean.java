@@ -3,13 +3,17 @@ package br.com.arenamatch.jsf.beans;
 import java.io.Serializable;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 import org.springframework.web.client.RestClientResponseException;
 
 import br.com.arenamatch.jsf.client.AgendaClient;
 import br.com.arenamatch.jsf.client.LigaClient;
 import br.com.arenamatch.jsf.client.PartidaClient;
+import br.com.arenamatch.jsf.client.PartidaExternaClient;
+import br.com.arenamatch.dto.PlacarPartidaExternaDTO;
 import br.com.arenamatch.dto.ConviteLigaDTO;
 import br.com.arenamatch.dto.EventoAgendaDTO;
 import br.com.arenamatch.dto.ProximoJogoDTO;
@@ -84,6 +88,26 @@ public class MinhaAgendaBean implements Serializable {
     private Integer golsMandanteInformado;
     @Getter @Setter
     private Integer golsVisitanteInformado;
+
+    // --- ARENA-71: jogos registrados pelo próprio time (placar e cancelamento) ---
+
+    @Inject
+    private PartidaExternaClient partidaExternaClient;
+
+    /**
+     * Placar digitado em cada cartão de jogo registrado, pelo id da partida externa. Um mapa
+     * (e não um par de campos, como nos jogos oficiais) impede que os campos de um cartão
+     * sobrescrevam os de outro jogo do mesmo dia.
+     */
+    private final Map<Long, PlacarPartidaExternaDTO> placaresManuais = new HashMap<>();
+
+    /** Jogo registrado com o placar aberto para correção. */
+    @Getter
+    private Long idManualCorrigindoPlacar;
+
+    /** Jogo registrado com a confirmação de cancelamento aberta. */
+    @Getter
+    private Long idManualEmCancelamento;
 
     
     @PostConstruct
@@ -529,6 +553,80 @@ public class MinhaAgendaBean implements Serializable {
         }
     }
     
+    // --- ARENA-71: PLACAR E CANCELAMENTO DOS JOGOS REGISTRADOS ---
+
+    /** Campos do placar do cartão (gols do mandante e do visitante, na ordem do confronto). */
+    public PlacarPartidaExternaDTO placarManual(EventoAgendaDTO evento) {
+        return placaresManuais.computeIfAbsent(evento.getIdPartidaExterna(), id -> new PlacarPartidaExternaDTO());
+    }
+
+    /** Abre o placar já salvo para correção, com os valores atuais preenchidos. */
+    public void corrigirPlacarManual(EventoAgendaDTO evento) {
+        Long id = evento.getIdPartidaExterna();
+        placaresManuais.put(id, new PlacarPartidaExternaDTO(evento.getGolsMandante(), evento.getGolsVisitante()));
+        idManualCorrigindoPlacar = id;
+        idManualEmCancelamento = null;
+    }
+
+    public void desistirCorrecaoPlacar() {
+        if (idManualCorrigindoPlacar != null) {
+            placaresManuais.remove(idManualCorrigindoPlacar);
+        }
+        idManualCorrigindoPlacar = null;
+    }
+
+    public void salvarPlacarManual(EventoAgendaDTO evento) {
+        Long id = evento.getIdPartidaExterna();
+        PlacarPartidaExternaDTO placar = placarManual(evento);
+        if (placar.getGolsMandante() == null || placar.getGolsVisitante() == null) {
+            msgErro("Informe os gols dos dois times. Para empate sem gols, preencha 0 nos dois campos.");
+            return;
+        }
+        boolean correcao = id.equals(idManualCorrigindoPlacar);
+        try {
+            partidaExternaClient.informarPlacar(id, placar);
+            placaresManuais.remove(id);
+            idManualCorrigindoPlacar = null;
+            msgInfo(correcao ? "Placar corrigido." : "Placar salvo. O jogo agora aparece como realizado.");
+            carregarCalendario();
+        } catch (RestClientResponseException e) {
+            msgErro(textoDaApi(e, "Não foi possível salvar o placar. Tente novamente."));
+        } catch (Exception e) {
+            log.error("Erro ao salvar o placar do jogo registrado {}", id, e);
+            msgErro("Não foi possível salvar o placar. Tente novamente.");
+        }
+    }
+
+    public void prepararCancelamentoManual(EventoAgendaDTO evento) {
+        idManualEmCancelamento = evento.getIdPartidaExterna();
+        idManualCorrigindoPlacar = null;
+    }
+
+    public void desistirCancelamentoManual() {
+        idManualEmCancelamento = null;
+    }
+
+    public void confirmarCancelamentoManual(EventoAgendaDTO evento) {
+        Long id = evento.getIdPartidaExterna();
+        try {
+            partidaExternaClient.cancelar(id);
+            idManualEmCancelamento = null;
+            placaresManuais.remove(id);
+            msgInfo("Jogo cancelado. O registro continua no histórico e o horário ficou livre.");
+            carregarCalendario();
+        } catch (RestClientResponseException e) {
+            msgErro(textoDaApi(e, "Não foi possível cancelar o jogo. Tente novamente."));
+        } catch (Exception e) {
+            log.error("Erro ao cancelar o jogo registrado {}", id, e);
+            msgErro("Não foi possível cancelar o jogo. Tente novamente.");
+        }
+    }
+
+    private static String textoDaApi(RestClientResponseException e, String padrao) {
+        String texto = e.getResponseBodyAsString();
+        return texto == null || texto.isBlank() ? padrao : texto;
+    }
+
     // --- MENSAGENS ---
     private void msgInfo(String msg) {
         FacesContext.getCurrentInstance().addMessage(null, 

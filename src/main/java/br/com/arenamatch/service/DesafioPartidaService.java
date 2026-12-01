@@ -153,7 +153,7 @@ public class DesafioPartidaService {
     }
 
     private void validarDisponibilidadeExterna(Long timeId, Modalidade modalidade, LocalDate data) {
-        if (partidaExternaRepository.existsByTimeIdAndModalidadeAndDataHoraInicioBetween(
+        if (partidaExternaRepository.existsByTimeIdAndModalidadeAndCanceladaEmIsNullAndDataHoraInicioBetween(
                 timeId, modalidade, data.atStartOfDay(), data.atTime(23, 59, 59))) {
             throw new RuntimeException("O time já possui um jogo externo dessa modalidade registrado para esta data.");
         }

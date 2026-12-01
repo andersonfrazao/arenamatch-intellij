@@ -75,7 +75,7 @@ class DesafioPartidaServiceTest {
         partida.setStatus(StatusPartida.PENDENTE);
         partida.setDataHora(LocalDateTime.now().plusDays(3));
         when(partidaRepository.findById(30L)).thenReturn(Optional.of(partida));
-        when(partidaExternaRepository.existsByTimeIdAndModalidadeAndDataHoraInicioBetween(
+        when(partidaExternaRepository.existsByTimeIdAndModalidadeAndCanceladaEmIsNullAndDataHoraInicioBetween(
                 eq(20L), eq(Modalidade.FUTEBOL_CAMPO), any(), any())).thenReturn(true);
         assertThrows(RuntimeException.class, () -> service.aceitarDesafio(30L));
         assertEquals(StatusPartida.PENDENTE, partida.getStatus());

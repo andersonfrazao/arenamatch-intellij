@@ -68,6 +68,14 @@ public class PartidaExterna {
     @Column(name = "gols_visitante")
     private Integer golsVisitante;
 
+    /** Quando o placar foi lançado ou corrigido pelo time proprietário (ARENA-71). */
+    @Column(name = "placar_informado_em")
+    private LocalDateTime placarInformadoEm;
+
+    /** Preenchida no cancelamento. O registro fica no histórico, mas não ocupa o horário nem conta nos indicadores. */
+    @Column(name = "cancelada_em")
+    private LocalDateTime canceladaEm;
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, updatable = false, length = 20)
     private OrigemPartida origem = OrigemPartida.MANUAL;
