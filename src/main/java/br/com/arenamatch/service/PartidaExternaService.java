@@ -165,6 +165,10 @@ public class PartidaExternaService {
                 : BigDecimal.valueOf(time.getValorTaxa()).setScale(2, RoundingMode.HALF_UP);
     }
 
+    private static boolean vazio(String valor) {
+        return valor == null || valor.isBlank();
+    }
+
     private static String nomeCampoDoCadastro(Time time) {
         String nome = time.getNomeCampo() == null ? "" : time.getNomeCampo().strip();
         return nome.isEmpty() ? null : limitar(nome, 160);
@@ -358,7 +362,7 @@ public class PartidaExternaService {
                     dto.setEscudoTimeMandante(evento.getEscudoTimeMandante());
                     dto.setEscudoTimeVisitante(evento.getEscudoTimeVisitante());
                     dto.setPosicaoMeuTime(partida.getMando().getDescricao());
-                    dto.setEndereco(partida.getEndereco());
+                    dto.setEndereco(evento.getEndereco());
                     return dto;
                 }).toList();
     }
@@ -380,9 +384,11 @@ public class PartidaExternaService {
         dto.setDataHora(partida.getDataHoraInicio());
         dto.setDataHoraFim(partida.getDataHoraFim());
         dto.setPosicaoMeuTime(partida.getMando().getDescricao());
-        dto.setNomeCampo(partida.getNomeCampo());
-        dto.setEndereco(partida.getEndereco());
-        dto.setTaxaRegistroManual(partida.getValorTaxa());
+        // Vale o que foi gravado no registro. Mandante que registrou com o cadastro incompleto (campo, endereço
+        // ou taxa vazios na época) vê o dado atual do cadastro: o mandante joga sempre no próprio campo (ARENA-72).
+        dto.setNomeCampo(vazio(partida.getNomeCampo()) && mandante ? nomeCampoDoCadastro(time) : partida.getNomeCampo());
+        dto.setEndereco(vazio(partida.getEndereco()) && mandante ? enderecoDoCadastro(time) : partida.getEndereco());
+        dto.setTaxaRegistroManual(partida.getValorTaxa() == null && mandante ? taxaDoCadastro(time) : partida.getValorTaxa());
         dto.setMensagem(partida.getObservacoes());
         SituacaoPartidaExterna situacao = calcularSituacao(partida);
         dto.setSituacaoRegistroManual(situacao);

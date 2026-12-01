@@ -276,6 +276,17 @@ O fluxo permite registrar jogos combinados fora da plataforma, futuros ou retroa
 
 As estatísticas oficiais e o ranking são derivados da tabela `partida`. O placar manual fica armazenado em `partida_externa`, com apresentação própria na agenda. Os endpoints desse recurso oferecem criação, consulta de opções, leitura individual, placar e cancelamento.
 
+#### 3.6.2. Meu Scout com partidas externas (ARENA-72)
+
+- O Meu Scout tem três abas (decisão do usuário em 30/11/2026): **Geral** soma tudo, partidas do Arena Match (`partida` com placar `CONFIRMADO`) e partidas externas (`partida_externa` com os dois gols e `cancelada_em IS NULL`); **Arena Match** mostra só as do app, as mesmas do ranking; **Partidas externas** mostra só os registros do time. Agendados e aguardando placar ficam fora.
+- A soma vale só para o scout privado. O **Ranking geral** continua só com partidas do Arena Match: placar informado por um lado só não pode mexer na posição dos outros times.
+- `GET /api/times/scout` e `/api/times/scout/jogos` recebem, além de `modalidade`, `origem` (`OrigemScout`: `TOTAL` = Geral, padrão; `MATCH`; `MANUAL`) e `periodo` (`PeriodoScout`: todo o período, 30 dias, 90 dias, 12 meses, contados pelo início do jogo). O scout devolve `ScoutDTO`.
+- `PartidaExternaRepository.JOGOS_DO_SCOUT` é a fonte única do resumo (`resumirScout`, uma linha por origem, somadas no Service) e da lista (`listarJogosDoScout`), para cada jogo contar uma vez só. Correção e cancelamento valem na próxima consulta, sem campos acumulados.
+- O time vem sempre do usuário autenticado; o scout de um adversário (`adversario-detalhes`) continua só com Match, e as partidas externas de outro time nunca aparecem.
+- Na aba Geral, a partida externa usa o mesmo cartão do jogo do app (data, resultado e placar), só com um ícone no canto superior direito (`dsp-jogo-externa`). Na aba Partidas externas, o cartão é compacto: o mando vai entre parênteses depois do adversário, e uma linha mostra o nome do campo e a taxa do visitante gravados no registro. Se o time é mandante e o registro ficou sem campo, endereço ou taxa (cadastro vazio na época), vale o dado atual do cadastro, tanto no Meu Scout (inclusive no total de Taxas) quanto no cartão da Minha Agenda; o que foi gravado no registro nunca é sobrescrito.
+- Métrica **Taxas** em todas as abas (`saldo_taxas` em `resumirScout`): soma as taxas recebidas como mandante (+, azul) e subtrai as pagas como visitante (−, vermelho); o visitante sempre paga. Partida externa usa a taxa do registro; partida do Arena Match usa a taxa atual do cadastro do mandante, porque a tabela `partida` não guarda a taxa do jogo.
+- Acesso igual ao Meu Scout atual: PRO pago ou Trial válido (`AssinaturaService`).
+
 ### 3.7. Ligas, chat, notificações e tarefas
 
 As ligas agrupam times, possuem um time administrador, convites, solicitações de entrada e chat próprio. A associação é persistida em `time_liga`. A criação inclui o administrador como membro e a remoção de membros preserva esse responsável.

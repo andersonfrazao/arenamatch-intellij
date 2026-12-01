@@ -174,20 +174,62 @@
                             </div>
                         </ui:fragment>
 
+                        <!-- ARENA-72: Geral = todos os jogos somados; Arena Match = partidas do app (iguais ao
+                             ranking); Partidas externas = jogos registrados pelo time. -->
+                        <ui:fragment rendered="#{sessaoBean.possuiTime}">
+                            <div class="dsp-filtros">
+                                <div class="dsp-abas dsp-abas--scout">
+                                    <p:commandLink id="abaScoutGeral" action="#{rankingBean.exibirScoutGeral}"
+                                                   process="@this" update="painelDesempenho"
+                                                   styleClass="dsp-aba #{rankingBean.scoutGeral ? 'is-ativa' : ''}"
+                                                   pt:aria-current="#{rankingBean.scoutGeral ? 'true' : 'false'}">
+                                        <i class="fas fa-layer-group" aria-hidden="true"></i>
+                                        <span>Geral</span>
+                                    </p:commandLink>
+                                    <p:commandLink id="abaScoutMatch" action="#{rankingBean.exibirScoutMatch}"
+                                                   process="@this" update="painelDesempenho"
+                                                   styleClass="dsp-aba #{rankingBean.scoutMatch ? 'is-ativa' : ''}"
+                                                   pt:aria-current="#{rankingBean.scoutMatch ? 'true' : 'false'}">
+                                        <i class="fas fa-handshake" aria-hidden="true"></i>
+                                        <span>Arena Match</span>
+                                    </p:commandLink>
+                                    <p:commandLink id="abaScoutExternas" action="#{rankingBean.exibirScoutExternas}"
+                                                   process="@this" update="painelDesempenho"
+                                                   styleClass="dsp-aba #{rankingBean.scoutExternas ? 'is-ativa' : ''}"
+                                                   pt:aria-current="#{rankingBean.scoutExternas ? 'true' : 'false'}">
+                                        <i class="fas fa-user-pen" aria-hidden="true"></i>
+                                        <span>Partidas externas</span>
+                                    </p:commandLink>
+                                </div>
+                                <div class="am-field">
+                                    <p:outputLabel for="periodoScout" value="Período" styleClass="am-field-label"/>
+                                    <p:selectOneMenu id="periodoScout" value="#{rankingBean.periodo}">
+                                        <f:selectItems value="#{rankingBean.periodos}" var="pe" itemLabel="#{pe.descricao}" itemValue="#{pe}"/>
+                                        <p:ajax listener="#{rankingBean.alterarFiltrosScout}" process="@this" update="painelDesempenho"/>
+                                    </p:selectOneMenu>
+                                </div>
+                            </div>
+                        </ui:fragment>
+
                         <ui:fragment rendered="#{sessaoBean.possuiTime and empty rankingBean.scout and not rankingBean.erroCarga}">
                             <div class="am-empty">
                                 <i class="fas fa-chart-bar" aria-hidden="true"></i>
                                 <p class="dsp-vazio-titulo">Ainda não há números do seu time</p>
-                                <p>O scout aparece depois dos primeiros jogos com placar confirmado nesta modalidade.</p>
+                                <p>O scout aparece depois dos primeiros jogos com placar nesta modalidade.</p>
                             </div>
                         </ui:fragment>
 
                         <ui:fragment rendered="#{sessaoBean.possuiTime and not empty rankingBean.scout}">
                             <section class="am-card dsp-secao" aria-labelledby="dspTituloScout">
                                 <div class="dsp-secao-cabecalho">
-                                    <h2 id="dspTituloScout" class="dsp-secao-titulo">Meu scout</h2>
+                                    <h2 id="dspTituloScout" class="dsp-secao-titulo">Meu scout · #{rankingBean.origem.descricao}</h2>
                                     <span class="am-chip am-chip--info">#{rankingBean.modalidade.descricao}</span>
                                 </div>
+                                <p class="dsp-secao-sub dsp-scout-origem">
+                                    <h:outputText rendered="#{rankingBean.scoutGeral}" value="Todos os jogos: Arena Match e partidas externas. As partidas externas não contam no Ranking geral."/>
+                                    <h:outputText rendered="#{rankingBean.scoutMatch}" value="Jogos marcados pelo app, com placar confirmado pelos dois times. São os mesmos do Ranking geral."/>
+                                    <h:outputText rendered="#{rankingBean.scoutExternas}" value="Jogos que você registrou, com placar informado por você. Não contam no Ranking geral."/>
+                                </p>
                                 <div class="dsp-time dsp-time--resumo">
                                     <span class="dsp-escudo">
                                         <ui:fragment rendered="#{not empty rankingBean.scout.escudo}">
@@ -199,7 +241,7 @@
                                     </span>
                                     <span class="dsp-time-nome">#{rankingBean.scout.nome}</span>
                                 </div>
-                                <dl class="dsp-metricas dsp-metricas--7">
+                                <dl class="dsp-metricas dsp-metricas--scout">
                                     <div class="dsp-metrica"><dt>Jogos</dt><dd>#{rankingBean.scout.partidasJogadas}</dd></div>
                                     <div class="dsp-metrica dsp-metrica--v"><dt>Vitórias</dt><dd>#{rankingBean.scout.vitorias}</dd></div>
                                     <div class="dsp-metrica dsp-metrica--e"><dt>Empates</dt><dd>#{rankingBean.scout.empates}</dd></div>
@@ -207,6 +249,8 @@
                                     <div class="dsp-metrica"><dt>Gols pró</dt><dd>#{rankingBean.scout.golsPro}</dd></div>
                                     <div class="dsp-metrica"><dt>Gols sofridos</dt><dd>#{rankingBean.scout.golsContra}</dd></div>
                                     <div class="dsp-metrica"><dt>Saldo</dt><dd>#{rankingBean.scout.saldoGols}</dd></div>
+                                    <!-- Taxas: + recebidas como mandante, − pagas como visitante (o visitante sempre paga). -->
+                                    <div class="dsp-metrica dsp-metrica--taxas #{rankingBean.taxasCss}"><dt>Taxas</dt><dd>#{rankingBean.taxasTexto}</dd></div>
                                 </dl>
                             </section>
 
@@ -216,14 +260,22 @@
                                     <ui:fragment rendered="#{empty rankingBean.jogosRealizados}">
                                         <div class="am-empty">
                                             <i class="far fa-calendar-check" aria-hidden="true"></i>
-                                            <p>Nenhum jogo com placar confirmado nesta modalidade.</p>
+                                            <ui:fragment rendered="#{rankingBean.scoutGeral}">
+                                                <p>Nenhum jogo com placar nesta modalidade e período.</p>
+                                            </ui:fragment>
+                                            <ui:fragment rendered="#{rankingBean.scoutMatch}">
+                                                <p>Nenhum jogo com placar confirmado nesta modalidade e período.</p>
+                                            </ui:fragment>
+                                            <ui:fragment rendered="#{rankingBean.scoutExternas}">
+                                                <p>Nenhuma partida externa com placar nesta modalidade e período. Registre os jogos combinados fora do app pela Agenda.</p>
+                                            </ui:fragment>
                                         </div>
                                     </ui:fragment>
 
                                     <ui:fragment rendered="#{not empty rankingBean.jogosRealizados}">
                                         <ol class="dsp-jogos">
                                             <ui:repeat value="#{rankingBean.jogosRealizados}" var="jogo">
-                                                <li class="dsp-jogo" tabindex="-1">
+                                                <li class="dsp-jogo #{rankingBean.scoutGeral and rankingBean.isExterna(jogo) ? 'dsp-jogo--externa' : ''}" tabindex="-1">
                                                     <div class="dsp-jogo-topo">
                                                         <span class="dsp-resultado dsp-resultado--#{jogo.golsMeuTime gt jogo.golsAdversario ? 'V' : (jogo.golsMeuTime eq jogo.golsAdversario ? 'E' : 'D')}">
                                                             <span aria-hidden="true">#{jogo.golsMeuTime gt jogo.golsAdversario ? 'V' : (jogo.golsMeuTime eq jogo.golsAdversario ? 'E' : 'D')}</span>
@@ -239,11 +291,32 @@
                                                                 <f:convertDateTime pattern="HH:mm" type="localDateTime"/>
                                                             </h:outputText>
                                                         </span>
+                                                        <!-- Na aba Geral, o jogo externo tem o mesmo cartão do jogo do app, só com este ícone no canto. -->
+                                                        <ui:fragment rendered="#{rankingBean.scoutGeral and rankingBean.isExterna(jogo)}">
+                                                            <span class="dsp-jogo-externa" title="Partida externa">
+                                                                <i class="fas fa-user-pen" aria-hidden="true"></i>
+                                                                <span class="am-sr-only">Partida externa</span>
+                                                            </span>
+                                                        </ui:fragment>
                                                     </div>
                                                     <div class="dsp-placar">
                                                         <span class="dsp-placar-gols">#{jogo.golsMeuTime} <span aria-hidden="true">x</span><span class="am-sr-only"> a </span> #{jogo.golsAdversario}</span>
-                                                        <span class="dsp-placar-time dsp-placar-time--adv"><span class="dsp-placar-contra">contra </span>#{jogo.nomeAdversario}</span>
+                                                        <span class="dsp-placar-time dsp-placar-time--adv"><span class="dsp-placar-contra">contra </span>#{jogo.nomeAdversario}<h:outputText rendered="#{rankingBean.scoutExternas}" styleClass="dsp-placar-mando" value=" #{rankingBean.mandoDoJogo(jogo)}"/></span>
                                                     </div>
+                                                    <!-- Aba Partidas externas: campo e taxa gravados no registro (não mudam com o cadastro). -->
+                                                    <ui:fragment rendered="#{rankingBean.scoutExternas}">
+                                                        <dl class="dsp-jogo-detalhes">
+                                                            <div><dt>Campo</dt><dd>#{rankingBean.campoDoJogo(jogo)}</dd></div>
+                                                            <div>
+                                                                <dt>Taxa do visitante</dt>
+                                                                <dd>
+                                                                    <h:outputText value="#{jogo.valorTaxa}" rendered="#{jogo.valorTaxa gt 0}"><f:convertNumber type="currency" currencySymbol="R$" locale="pt_BR"/></h:outputText>
+                                                                    <h:outputText value="Sem cobrança" rendered="#{not empty jogo.valorTaxa and not (jogo.valorTaxa gt 0)}"/>
+                                                                    <h:outputText value="Não informada" rendered="#{empty jogo.valorTaxa}"/>
+                                                                </dd>
+                                                            </div>
+                                                        </dl>
+                                                    </ui:fragment>
                                                 </li>
                                             </ui:repeat>
                                         </ol>

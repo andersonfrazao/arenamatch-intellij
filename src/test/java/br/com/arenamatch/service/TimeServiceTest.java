@@ -7,7 +7,11 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.mockito.Mockito.mock;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 
+import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
@@ -17,6 +21,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.domain.PageImpl;
@@ -38,6 +43,11 @@ import br.com.arenamatch.repository.TimeRepository;
 import br.com.arenamatch.repository.UsuarioRepository;
 import jakarta.persistence.Tuple;
 import br.com.arenamatch.enums.Modalidade;
+import br.com.arenamatch.enums.MandoPartida;
+import br.com.arenamatch.enums.OrigemPartida;
+import br.com.arenamatch.enums.OrigemScout;
+import br.com.arenamatch.enums.PeriodoScout;
+import br.com.arenamatch.repository.PartidaExternaRepository;
 
 @ExtendWith(MockitoExtension.class)
 class TimeServiceTest {
@@ -56,6 +66,9 @@ class TimeServiceTest {
 
     @Mock
     private DistanciaService distanciaService;
+
+    @Mock
+    private PartidaExternaRepository partidaExternaRepository;
 
     @InjectMocks
     private TimeService timeService;
@@ -80,125 +93,171 @@ class TimeServiceTest {
     }
 
     @Test
-    void deveRetornarSomenteOTimeDoUsuarioAutenticado() {
-        Time time = new Time();
-        time.setNome("Arena FC"); time.setId(1L);
-        time.setPartidasJogadas(8);
-        time.setVitorias(5);
-        time.setDerrotas(3);
-        time.setGolsPro(14);
-        time.setGolsContra(9);
+    void scoutGeralSomaArenaMatchEPartidasExternasDoTimeAutenticado() {
+        Time time = criarTime(1L, "Arena FC");
+        autorizarComTime(time);
+        Tuple match = resumo("MATCH", 3, 2, 0, 1, 7, 4);
+        Tuple externas = resumo("MANUAL", 2, 1, 1, 0, 3, 1);
+        when(match.get("saldo_taxas")).thenReturn(new BigDecimal("150.00"));
+        when(externas.get("saldo_taxas")).thenReturn(new BigDecimal("-550.00"));
+        when(partidaExternaRepository.resumirScout(eq(1L), eq("FUTEBOL_CAMPO"), any(), eq(true), eq(true)))
+                .thenReturn(List.of(match, externas));
 
-        when(usuarioRepository.findByEmail("time@arena.com")).thenReturn(Optional.of(usuario));
-        when(assinaturaService.atualizarTrialExpirado(usuario)).thenReturn(usuario);
-        when(assinaturaService.temAcessoCompleto(usuario)).thenReturn(true);
-        when(timeRepository.findByResponsavel(usuario)).thenReturn(Optional.of(time));
-
-        var linhasRanking = List.of(estatisticas(time));
-        when(partidaRepository.buscarRankingPorModalidade("FUTEBOL_CAMPO")).thenReturn(linhasRanking);
         var scout = timeService.buscarScoutDoUsuarioAutenticado();
 
         assertEquals("Arena FC", scout.getNome());
-        assertEquals(8, scout.getPartidasJogadas());
-        assertEquals(5, scout.getVitorias());
-        assertEquals(3, scout.getDerrotas());
-        assertEquals(14, scout.getGolsPro());
-        assertEquals(9, scout.getGolsContra());
+        assertEquals(OrigemScout.TOTAL, scout.getOrigem());
+        assertEquals(5, scout.getPartidasJogadas());
+        assertEquals(3, scout.getVitorias());
+        assertEquals(1, scout.getEmpates());
+        assertEquals(1, scout.getDerrotas());
+        assertEquals(10, scout.getGolsPro());
+        assertEquals(5, scout.getGolsContra());
+        assertEquals(5, scout.getSaldoGols());
+        assertEquals(0, new BigDecimal("-400.00").compareTo(scout.getSaldoTaxas()), "mandante recebe, visitante paga");
         verify(timeRepository).findByResponsavel(usuario);
     }
 
     @Test
-    void deveRetornarJogosConfirmadosNaPerspectivaDoTimeAutenticado() {
-        Time meuTime = new Time();
-        meuTime.setId(10L);
-        meuTime.setNome("Areiao");
+    void scoutArenaMatchNaoConsultaAsPartidasExternas() {
+        autorizarComTime(criarTime(1L, "Arena FC"));
+        Tuple match = resumo("MATCH", 3, 2, 0, 1, 7, 4);
+        when(partidaExternaRepository.resumirScout(eq(1L), eq("FUTEBOL_CAMPO"), any(), eq(true), eq(false)))
+                .thenReturn(List.of(match));
 
-        Time mocidade = new Time();
-        mocidade.setId(20L);
-        mocidade.setNome("Mocidade");
+        var scout = timeService.buscarScoutDoUsuarioAutenticado(Modalidade.FUTEBOL_CAMPO, OrigemScout.MATCH, null);
 
-        Time unidos = new Time();
-        unidos.setId(30L);
-        unidos.setNome("Unidos");
+        assertEquals(OrigemScout.MATCH, scout.getOrigem());
+        assertEquals(3, scout.getPartidasJogadas());
+        assertEquals(3, scout.getSaldoGols());
+    }
 
-        Partida maisRecente = new Partida();
-        maisRecente.setDataHora(LocalDateTime.of(2026, 5, 10, 12, 0));
-        maisRecente.setMandante(meuTime);
-        maisRecente.setVisitante(mocidade);
-        maisRecente.setGolsMandante(3);
-        maisRecente.setGolsVisitante(2);
+    @Test
+    void scoutFiltraOrigemEPeriodoNaConsulta() {
+        Time time = criarTime(1L, "Arena FC");
+        autorizarComTime(time);
+        when(partidaExternaRepository.resumirScout(eq(1L), eq("FUTSAL"), any(), eq(false), eq(true)))
+                .thenReturn(List.of());
 
-        Partida maisAntiga = new Partida();
-        maisAntiga.setDataHora(LocalDateTime.of(2026, 4, 20, 9, 0));
-        maisAntiga.setMandante(unidos);
-        maisAntiga.setVisitante(meuTime);
-        maisAntiga.setGolsMandante(1);
-        maisAntiga.setGolsVisitante(4);
+        var scout = timeService.buscarScoutDoUsuarioAutenticado(Modalidade.FUTSAL, OrigemScout.MANUAL,
+                PeriodoScout.ULTIMOS_30_DIAS);
 
-        when(usuarioRepository.findByEmail("time@arena.com")).thenReturn(Optional.of(usuario));
-        when(assinaturaService.atualizarTrialExpirado(usuario)).thenReturn(usuario);
-        when(assinaturaService.temAcessoCompleto(usuario)).thenReturn(true);
-        when(timeRepository.findByResponsavel(usuario)).thenReturn(Optional.of(meuTime));
-        PageRequest primeiraPagina = PageRequest.of(0, 10);
-        when(partidaRepository.buscarJogosConfirmadosPorModalidade(10L, Modalidade.FUTEBOL_CAMPO, primeiraPagina))
-                .thenReturn(new PageImpl<>(
-                        List.of(maisRecente, maisAntiga),
-                        primeiraPagina,
-                        12));
+        assertEquals(0, scout.getPartidasJogadas());
+        assertEquals(PeriodoScout.ULTIMOS_30_DIAS, scout.getPeriodo());
+        ArgumentCaptor<LocalDateTime> desde = ArgumentCaptor.forClass(LocalDateTime.class);
+        verify(partidaExternaRepository).resumirScout(eq(1L), eq("FUTSAL"), desde.capture(), eq(false), eq(true));
+        assertEquals(LocalDate.now().minusDays(30).atStartOfDay(), desde.getValue());
+    }
 
-        var pagina = timeService.buscarJogosRealizadosDoUsuarioAutenticado(0);
+    @Test
+    void scoutDePartidasExternasUsaSoOsRegistrosDoTime() {
+        Time time = criarTime(1L, "Arena FC");
+        autorizarComTime(time);
+        Tuple externas = resumo("MANUAL", 2, 1, 1, 0, 3, 1);
+        when(partidaExternaRepository.resumirScout(eq(1L), eq("FUTEBOL_CAMPO"), any(), eq(false), eq(true)))
+                .thenReturn(List.of(externas));
+
+        var scout = timeService.buscarScoutDoUsuarioAutenticado(Modalidade.FUTEBOL_CAMPO, OrigemScout.MANUAL, null);
+
+        assertEquals(OrigemScout.MANUAL, scout.getOrigem());
+        assertEquals(2, scout.getPartidasJogadas());
+        assertEquals(2, scout.getSaldoGols());
+        assertEquals(PeriodoScout.TODO_PERIODO, scout.getPeriodo());
+    }
+
+    @Test
+    void partidasExternasVemNaVisaoDoTimeComOsDadosDoRegistro() {
+        Time meuTime = criarTime(10L, "Areiao");
+        autorizarComTime(meuTime);
+        Tuple externa = jogo("MANUAL", LocalDateTime.of(2026, 5, 10, 12, 0), false, 3, 2, "União da Vila",
+                "Campo do União", "Rua A, 10", new BigDecimal("150.00"));
+        when(partidaExternaRepository.listarJogosDoScout(eq(10L), eq("FUTEBOL_CAMPO"), any(), eq(false), eq(true),
+                eq(11), eq(0))).thenReturn(List.of(externa));
+
+        var pagina = timeService.buscarJogosRealizadosDoUsuarioAutenticado(0, Modalidade.FUTEBOL_CAMPO,
+                OrigemScout.MANUAL, PeriodoScout.TODO_PERIODO);
         var jogos = pagina.getJogos();
 
-        assertEquals(2, jogos.size());
-        assertTrue(pagina.isTemMais());
+        assertEquals(1, jogos.size());
+        assertFalse(pagina.isTemMais());
+        assertEquals(OrigemPartida.MANUAL, jogos.get(0).getOrigem());
         assertEquals(LocalDateTime.of(2026, 5, 10, 12, 0), jogos.get(0).getDataHora());
         assertEquals("Areiao", jogos.get(0).getNomeMeuTime());
         assertEquals(3, jogos.get(0).getGolsMeuTime());
         assertEquals(2, jogos.get(0).getGolsAdversario());
-        assertEquals("Mocidade", jogos.get(0).getNomeAdversario());
-        assertEquals(4, jogos.get(1).getGolsMeuTime());
-        assertEquals(1, jogos.get(1).getGolsAdversario());
-        assertEquals("Unidos", jogos.get(1).getNomeAdversario());
-        verify(partidaRepository).buscarJogosConfirmadosPorModalidade(10L, Modalidade.FUTEBOL_CAMPO, primeiraPagina);
+        assertEquals("União da Vila", jogos.get(0).getNomeAdversario());
+        assertEquals(MandoPartida.VISITANTE, jogos.get(0).getMando());
+        assertEquals("Campo do União", jogos.get(0).getNomeCampo());
+        assertEquals(new BigDecimal("150.00"), jogos.get(0).getValorTaxa());
+        assertEquals(Modalidade.FUTEBOL_CAMPO, jogos.get(0).getModalidade());
     }
 
     @Test
-    void deveIndicarUltimaPaginaDoHistorico() {
-        Time meuTime = new Time();
-        meuTime.setId(10L);
-        meuTime.setNome("Areiao");
-
-        PageRequest segundaPagina = PageRequest.of(1, 10);
-        when(usuarioRepository.findByEmail("time@arena.com")).thenReturn(Optional.of(usuario));
-        when(assinaturaService.atualizarTrialExpirado(usuario)).thenReturn(usuario);
-        when(assinaturaService.temAcessoCompleto(usuario)).thenReturn(true);
-        when(timeRepository.findByResponsavel(usuario)).thenReturn(Optional.of(meuTime));
-        when(partidaRepository.buscarJogosConfirmadosPorModalidade(10L, Modalidade.FUTEBOL_CAMPO, segundaPagina))
-                .thenReturn(new PageImpl<>(List.of(), segundaPagina, 10));
+    void deveIndicarQueHaMaisJogosQuandoAConsultaTrazUmAMais() {
+        Time meuTime = criarTime(10L, "Areiao");
+        autorizarComTime(meuTime);
+        Tuple linha = jogo("MATCH", LocalDateTime.of(2026, 4, 20, 9, 0), true, 1, 0, "Unidos", null, null, null);
+        when(partidaExternaRepository.listarJogosDoScout(eq(10L), eq("FUTEBOL_CAMPO"), any(), eq(true), eq(true),
+                eq(11), eq(10))).thenReturn(java.util.Collections.nCopies(11, linha));
 
         var pagina = timeService.buscarJogosRealizadosDoUsuarioAutenticado(1);
+
+        assertEquals(10, pagina.getJogos().size());
+        assertTrue(pagina.isTemMais());
+    }
+
+    @Test
+    void deveNormalizarNumeroDePaginaNegativo() {
+        Time meuTime = criarTime(10L, "Areiao");
+        autorizarComTime(meuTime);
+        when(partidaExternaRepository.listarJogosDoScout(eq(10L), eq("FUTEBOL_CAMPO"), any(), eq(true), eq(true),
+                eq(11), eq(0))).thenReturn(List.of());
+
+        var pagina = timeService.buscarJogosRealizadosDoUsuarioAutenticado(-3);
 
         assertEquals(0, pagina.getJogos().size());
         assertFalse(pagina.isTemMais());
     }
 
     @Test
-    void deveNormalizarNumeroDePaginaNegativo() {
-        Time meuTime = new Time();
-        meuTime.setId(10L);
-        meuTime.setNome("Areiao");
+    void scoutExigeModalidade() {
+        autorizarComTime(criarTime(10L, "Areiao"));
+        ResponseStatusException erro = assertThrows(ResponseStatusException.class,
+                () -> timeService.buscarScoutDoUsuarioAutenticado(null, OrigemScout.MATCH, PeriodoScout.TODO_PERIODO));
+        assertEquals(400, erro.getStatusCode().value());
+    }
 
-        PageRequest primeiraPagina = PageRequest.of(0, 10);
+    private void autorizarComTime(Time time) {
         when(usuarioRepository.findByEmail("time@arena.com")).thenReturn(Optional.of(usuario));
         when(assinaturaService.atualizarTrialExpirado(usuario)).thenReturn(usuario);
         when(assinaturaService.temAcessoCompleto(usuario)).thenReturn(true);
-        when(timeRepository.findByResponsavel(usuario)).thenReturn(Optional.of(meuTime));
-        when(partidaRepository.buscarJogosConfirmadosPorModalidade(10L, Modalidade.FUTEBOL_CAMPO, primeiraPagina))
-                .thenReturn(new PageImpl<>(List.of(), primeiraPagina, 0));
+        when(timeRepository.findByResponsavel(usuario)).thenReturn(Optional.of(time));
+    }
 
-        timeService.buscarJogosRealizadosDoUsuarioAutenticado(-3);
+    private Tuple resumo(String origem, long jogos, long vitorias, long empates, long derrotas, long golsPro, long golsContra) {
+        Tuple t = mock(Tuple.class);
+        when(t.get("jogos")).thenReturn(jogos);
+        when(t.get("vitorias")).thenReturn(vitorias);
+        when(t.get("empates")).thenReturn(empates);
+        when(t.get("derrotas")).thenReturn(derrotas);
+        when(t.get("gols_pro")).thenReturn(golsPro);
+        when(t.get("gols_contra")).thenReturn(golsContra);
+        return t;
+    }
 
-        verify(partidaRepository).buscarJogosConfirmadosPorModalidade(10L, Modalidade.FUTEBOL_CAMPO, primeiraPagina);
+    private Tuple jogo(String origem, LocalDateTime dataHora, boolean souMandante, int golsPro, int golsContra,
+            String adversario, String campo, String endereco, BigDecimal taxa) {
+        Tuple t = mock(Tuple.class);
+        when(t.get("origem", String.class)).thenReturn(origem);
+        when(t.get("data_hora")).thenReturn(dataHora);
+        when(t.get("sou_mandante")).thenReturn(souMandante);
+        when(t.get("gols_pro")).thenReturn(golsPro);
+        when(t.get("gols_contra")).thenReturn(golsContra);
+        when(t.get("nome_adversario", String.class)).thenReturn(adversario);
+        when(t.get("nome_campo", String.class)).thenReturn(campo);
+        when(t.get("endereco", String.class)).thenReturn(endereco);
+        when(t.get("valor_taxa")).thenReturn(taxa);
+        return t;
     }
 
     @Test

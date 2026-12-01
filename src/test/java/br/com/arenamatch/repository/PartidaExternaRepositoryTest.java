@@ -9,6 +9,7 @@ import br.com.arenamatch.service.HorarioJogoService;
 import jakarta.persistence.EntityManager;
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.List;
 import java.util.UUID;
@@ -305,6 +306,142 @@ class PartidaExternaRepositoryTest {
         sabado.setData(sexta.plusDays(1));
         assertEquals(org.springframework.http.HttpStatus.BAD_REQUEST, assertThrows(
                 org.springframework.web.server.ResponseStatusException.class, () -> service.registrar(sabado)).getStatusCode());
+    }
+
+    /** ARENA-72: o Meu Scout soma Match confirmado e Off-line realizado, cada jogo uma vez, só do próprio time. */
+    @Test
+    void scoutSomaMatchConfirmadoEOfflineRealizadoSemCanceladosPendentesNemOutrosTimes() {
+        Time meu = criarTimeComAgenda();
+        Time rival = criarTime();
+        rival.setNome("Rival Match");
+        oficial(meu, rival, Modalidade.FUTEBOL_CAMPO, 2, 1, StatusPlacar.CONFIRMADO, 3);
+        oficial(rival, meu, Modalidade.FUTEBOL_CAMPO, 5, 0, StatusPlacar.PENDENTE, 4);
+        oficial(meu, rival, Modalidade.FUTSAL, 1, 0, StatusPlacar.CONFIRMADO, 5);
+
+        // Meu time é visitante nos registros (sem mando de campo): 3 x 0 do mandante é derrota.
+        autenticar(meu.getResponsavel().getEmail());
+        Long derrota = registrarOffline(LocalDate.now().minusDays(6), 3, 0);
+        Long cancelado = registrarOffline(LocalDate.now().minusDays(7), 0, 4);
+        service.cancelar(cancelado);
+        registrarOffline(LocalDate.now().minusDays(8), null, null);
+        registrarOffline(LocalDate.now().plusDays(9), null, null);
+        registrarOffline(LocalDate.now().minusDays(200), 1, 1);
+
+        Time outro = criarTimeComAgenda();
+        autenticar(outro.getResponsavel().getEmail());
+        registrarOffline(LocalDate.now().minusDays(6), 0, 9);
+        em.flush();
+
+        LocalDateTime sempre = LocalDateTime.of(1900, 1, 1, 0, 0);
+        var total = porOrigem(partidas.resumirScout(meu.getId(), "FUTEBOL_CAMPO", sempre, true, true));
+        assertEquals(List.of(1, 1, 0, 0, 2, 1), total.get("MATCH"));
+        assertEquals(List.of(2, 0, 1, 1, 1, 4), total.get("MANUAL"), "sem cancelado, aguardando, futuro e outro time");
+        // Taxas: meu time é visitante nos registros (paga 150 em cada jogo realizado) e não tem taxa no cadastro.
+        var taxas = partidas.resumirScout(meu.getId(), "FUTEBOL_CAMPO", sempre, true, true).stream()
+                .collect(java.util.stream.Collectors.toMap(t -> t.get("origem", String.class), t -> (BigDecimal) t.get("saldo_taxas")));
+        assertEquals(0, new BigDecimal("-300.00").compareTo(taxas.get("MANUAL")));
+        assertEquals(0, BigDecimal.ZERO.compareTo(taxas.get("MATCH")));
+
+        var soMatch = porOrigem(partidas.resumirScout(meu.getId(), "FUTEBOL_CAMPO", sempre, true, false));
+        assertEquals(java.util.Set.of("MATCH"), soMatch.keySet());
+        var soOffline = porOrigem(partidas.resumirScout(meu.getId(), "FUTEBOL_CAMPO", sempre, false, true));
+        assertEquals(java.util.Set.of("MANUAL"), soOffline.keySet());
+        var futsal = porOrigem(partidas.resumirScout(meu.getId(), "FUTSAL", sempre, true, true));
+        assertEquals(List.of(1, 1, 0, 0, 1, 0), futsal.get("MATCH"));
+        assertNull(futsal.get("MANUAL"));
+
+        var ultimos90 = porOrigem(partidas.resumirScout(meu.getId(), "FUTEBOL_CAMPO",
+                LocalDate.now().minusDays(90).atStartOfDay(), true, true));
+        assertEquals(List.of(1, 0, 0, 1, 0, 3), ultimos90.get("MANUAL"));
+
+        // Correção do placar muda o resultado sem duplicar o jogo.
+        autenticar(meu.getResponsavel().getEmail());
+        service.informarPlacar(derrota, new br.com.arenamatch.dto.PlacarPartidaExternaDTO(0, 2));
+        em.flush();
+        assertEquals(List.of(2, 1, 1, 0, 3, 1),
+                porOrigem(partidas.resumirScout(meu.getId(), "FUTEBOL_CAMPO", sempre, true, true)).get("MANUAL"));
+
+        var jogos = partidas.listarJogosDoScout(meu.getId(), "FUTEBOL_CAMPO", sempre, true, true, 10, 0);
+        assertEquals(List.of("MATCH", "MANUAL", "MANUAL"), jogos.stream().map(j -> j.get("origem", String.class)).toList());
+        assertEquals("Rival Match", jogos.get(0).get("nome_adversario", String.class));
+        assertEquals(Boolean.TRUE, jogos.get(0).get("sou_mandante"));
+        assertEquals(Boolean.FALSE, jogos.get(1).get("sou_mandante"));
+        assertEquals(2, ((Number) jogos.get(1).get("gols_pro")).intValue());
+        assertEquals("Campo de teste", jogos.get(1).get("nome_campo", String.class));
+        assertEquals(0, new BigDecimal("150.00").compareTo((BigDecimal) jogos.get(1).get("valor_taxa")));
+        assertEquals(1, partidas.listarJogosDoScout(meu.getId(), "FUTEBOL_CAMPO", sempre, true, true, 10, 2).size());
+
+        // O ranking oficial continua só com a partida Match confirmada.
+        var ranking = oficiais.buscarRankingPorModalidade("FUTEBOL_CAMPO");
+        assertEquals(1, ranking.stream().filter(t -> meu.getId().equals(((Number) t.get("id")).longValue()))
+                .mapToInt(t -> ((Number) t.get("jogos")).intValue()).sum());
+    }
+
+    /** ARENA-72: mandante que registrou o jogo com campo ou taxa vazios no cadastro vê os dados cadastrados depois. */
+    @Test
+    void mandanteVeCampoETaxaAtuaisDoCadastroQuandoORegistroFicouSemEles() {
+        Time mandante = criarTimeComAgenda();
+        mandante.setMandoCampo(true);
+        autenticar(mandante.getResponsavel().getEmail());
+        Long semCampo = registrarOffline(LocalDate.now().minusDays(3), 2, 0);
+        em.flush();
+        assertNull(partidas.findById(semCampo).orElseThrow().getNomeCampo(), "cadastro sem campo na época");
+
+        mandante.setNomeCampo("Arena do Mandante");
+        Long comCampo = registrarOffline(LocalDate.now().minusDays(2), 1, 0);
+        mandante.setNomeCampo("Campo novo");
+        em.flush();
+
+        var jogos = partidas.listarJogosDoScout(mandante.getId(), "FUTEBOL_CAMPO",
+                LocalDateTime.of(1900, 1, 1, 0, 0), false, true, 10, 0);
+        var campoPorId = jogos.stream().collect(java.util.stream.Collectors.toMap(
+                t -> ((Number) t.get("id")).longValue(), t -> String.valueOf(t.get("nome_campo", String.class))));
+        assertEquals("Campo novo", campoPorId.get(semCampo), "sem campo no registro: usa o cadastro atual");
+        assertEquals("Arena do Mandante", campoPorId.get(comCampo), "campo gravado no registro não muda");
+
+        // Taxa: os dois registros ficaram sem taxa (cadastro vazio na época); vale a taxa atual do cadastro.
+        mandante.setValorTaxa(80.0);
+        em.flush();
+        var taxas = partidas.resumirScout(mandante.getId(), "FUTEBOL_CAMPO", LocalDateTime.of(1900, 1, 1, 0, 0), false, true);
+        assertEquals(0, new BigDecimal("160.00").compareTo((BigDecimal) taxas.getFirst().get("saldo_taxas")), "mandante recebe");
+
+        // Agenda: o cartão do jogo registrado usa a mesma regra.
+        var evento = service.buscar(semCampo);
+        assertEquals("Campo novo", evento.getNomeCampo());
+        assertEquals(0, new BigDecimal("80.00").compareTo(evento.getTaxaRegistroManual()));
+        assertEquals("Arena do Mandante", service.buscar(comCampo).getNomeCampo());
+    }
+
+    private Long registrarOffline(LocalDate data, Integer golsMandante, Integer golsVisitante) {
+        var dto = dados();
+        dto.setData(data);
+        dto.setGolsMandante(golsMandante);
+        dto.setGolsVisitante(golsVisitante);
+        return service.registrar(dto).getIdPartidaExterna();
+    }
+
+    private void oficial(Time mandante, Time visitante, Modalidade modalidade, int golsMandante, int golsVisitante,
+            StatusPlacar statusPlacar, int diasAtras) {
+        Partida partida = new Partida();
+        partida.setMandante(mandante);
+        partida.setVisitante(visitante);
+        partida.setModalidade(modalidade);
+        partida.setStatus(StatusPartida.AGENDADO);
+        partida.setDataHora(LocalDateTime.now().minusDays(diasAtras));
+        partida.setGolsMandante(golsMandante);
+        partida.setGolsVisitante(golsVisitante);
+        partida.setStatusPlacar(statusPlacar);
+        em.persist(partida);
+    }
+
+    /** Linha do resumo por origem: jogos, vitórias, empates, derrotas, gols pró e gols contra. */
+    private static java.util.Map<String, List<Integer>> porOrigem(List<jakarta.persistence.Tuple> linhas) {
+        java.util.Map<String, List<Integer>> mapa = new java.util.HashMap<>();
+        for (var t : linhas) {
+            mapa.put(t.get("origem", String.class), java.util.stream.Stream.of("jogos", "vitorias", "empates", "derrotas",
+                    "gols_pro", "gols_contra").map(c -> ((Number) t.get(c)).intValue()).toList());
+        }
+        return mapa;
     }
 
     /** Time que joga Futebol de Campo, categoria Esporte, todos os dias das 12:00 às 14:00. */

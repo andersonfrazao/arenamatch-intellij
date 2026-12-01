@@ -12,8 +12,11 @@ import org.springframework.web.bind.annotation.RestController;
 
 import br.com.arenamatch.dto.PaginaJogosRealizadosDTO;
 import br.com.arenamatch.dto.AdversarioDetalhesDTO;
+import br.com.arenamatch.dto.ScoutDTO;
 import br.com.arenamatch.dto.TimeDTO;
 import br.com.arenamatch.dto.TimeSimplesDTO;
+import br.com.arenamatch.enums.OrigemScout;
+import br.com.arenamatch.enums.PeriodoScout;
 import br.com.arenamatch.service.TimeService;
 
 @RestController
@@ -38,15 +41,20 @@ public class TimeController {
     }
 
     @GetMapping("/scout")
-    public ResponseEntity<TimeDTO> buscarScout(@RequestParam(defaultValue = "FUTEBOL_CAMPO") br.com.arenamatch.enums.Modalidade modalidade) {
-        return ResponseEntity.ok(timeService.buscarScoutDoUsuarioAutenticado(modalidade));
+    public ResponseEntity<ScoutDTO> buscarScout(
+            @RequestParam(defaultValue = "FUTEBOL_CAMPO") br.com.arenamatch.enums.Modalidade modalidade,
+            @RequestParam(defaultValue = "TOTAL") OrigemScout origem,
+            @RequestParam(defaultValue = "TODO_PERIODO") PeriodoScout periodo) {
+        return ResponseEntity.ok(timeService.buscarScoutDoUsuarioAutenticado(modalidade, origem, periodo));
     }
 
     @GetMapping("/scout/jogos")
     public ResponseEntity<PaginaJogosRealizadosDTO> buscarJogosRealizadosDoScout(
             @RequestParam(defaultValue = "0") int pagina,
-            @RequestParam(defaultValue = "FUTEBOL_CAMPO") br.com.arenamatch.enums.Modalidade modalidade) {
-        return ResponseEntity.ok(timeService.buscarJogosRealizadosDoUsuarioAutenticado(pagina, modalidade));
+            @RequestParam(defaultValue = "FUTEBOL_CAMPO") br.com.arenamatch.enums.Modalidade modalidade,
+            @RequestParam(defaultValue = "TOTAL") OrigemScout origem,
+            @RequestParam(defaultValue = "TODO_PERIODO") PeriodoScout periodo) {
+        return ResponseEntity.ok(timeService.buscarJogosRealizadosDoUsuarioAutenticado(pagina, modalidade, origem, periodo));
     }
 
     @GetMapping("/{id}/adversario-detalhes")
