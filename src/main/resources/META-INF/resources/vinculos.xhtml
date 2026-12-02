@@ -1,0 +1,408 @@
+<ui:composition xmlns="http://www.w3.org/1999/xhtml"
+                xmlns:h="http://xmlns.jcp.org/jsf/html"
+                xmlns:f="http://xmlns.jcp.org/jsf/core"
+                xmlns:ui="http://xmlns.jcp.org/jsf/facelets"
+                xmlns:p="http://primefaces.org/ui"
+                xmlns:pt="http://xmlns.jcp.org/jsf/passthrough"
+                template="/WEB-INF/template/layout.xhtml">
+
+    <ui:define name="tituloPagina">Vínculos</ui:define>
+    <ui:define name="subtituloPagina">Jogos registrados entre times antes do cadastro</ui:define>
+
+    <ui:define name="conteudo">
+        <!-- ARENA-73: estilos em css/vinculos.css (prefixo vinculo-). Regras na API (/api/vinculos):
+             - o dono dos registros pede o vínculo de um ou mais nomes do adversário com um time cadastrado,
+               ou o time convidado usa o código do convite; nos dois casos o time convidado aceita;
+             - depois ele confirma, contesta ou marca como o mesmo jogo cada registro. Só os confirmados
+               entram no Meu Scout dele, nunca no Ranking geral.
+             As mensagens vão para o growl desta página. -->
+        <h:outputStylesheet library="css" name="vinculos.css"/>
+
+        <h:form id="formVinculos" styleClass="vinculo">
+            <p:growl id="msgs" showDetail="false" life="8000"/>
+            <p:confirmDialog global="true" responsive="true" width="440" styleClass="vinculo-confirmacao">
+                <p:commandButton value="Sim" type="button" styleClass="ui-confirmdialog-yes" icon="fas fa-check"/>
+                <p:commandButton value="Não" type="button" styleClass="ui-confirmdialog-no ui-button-secondary ui-button-outlined"
+                                 icon="fas fa-xmark"/>
+            </p:confirmDialog>
+
+            <h:panelGroup id="conteudo" layout="block" styleClass="am-stack vinculo-conteudo">
+
+                <ui:fragment rendered="#{vinculoBean.erroCarga}">
+                    <div class="am-alert am-alert--danger" role="alert">
+                        <i class="fas fa-triangle-exclamation" aria-hidden="true"></i>
+                        <div class="am-stack vinculo-erro">
+                            <span>Não foi possível carregar os vínculos.</span>
+                            <div class="am-actions am-actions--inline">
+                                <p:commandButton value="Tentar novamente" icon="fas fa-rotate-right" action="#{vinculoBean.carregar}"
+                                                 process="@this" update=":formVinculos:conteudo :formVinculos:msgs" styleClass="ui-button-outlined"/>
+                            </div>
+                        </div>
+                    </div>
+                </ui:fragment>
+
+                <ui:fragment rendered="#{not vinculoBean.erroCarga}">
+                    <div class="am-alert vinculo-intro">
+                        <i class="fas fa-link" aria-hidden="true"></i>
+                        <span>Quando um time registra jogos contra outro que ainda não usava o Arena Match, os dois podem
+                            ligar esses jogos depois. O time que recebe o pedido aceita e confere cada jogo. Os jogos confirmados
+                            entram no Meu Scout, mas não contam no Ranking geral.</span>
+                    </div>
+
+                    <!-- Pedidos recebidos -->
+                    <ui:fragment rendered="#{not empty vinculoBean.vinculos.recebidos}">
+                        <section class="am-card vinculo-secao vinculo-secao--destaque" aria-labelledby="vinculoRecebidosTitulo">
+                            <h2 id="vinculoRecebidosTitulo" class="vinculo-titulo">
+                                <i class="fas fa-inbox" aria-hidden="true"></i> Pedidos para você
+                            </h2>
+                            <ul class="vinculo-lista">
+                                <ui:repeat value="#{vinculoBean.vinculos.recebidos}" var="pedido">
+                                    <li class="vinculo-item">
+                                        <div class="vinculo-time">
+                                            <span class="vinculo-escudo">
+                                                <ui:fragment rendered="#{not empty pedido.escudoTimeOrigem}">
+                                                    <h:graphicImage value="#{pedido.escudoTimeOrigem}" alt=""/>
+                                                </ui:fragment>
+                                                <ui:fragment rendered="#{empty pedido.escudoTimeOrigem}">
+                                                    <i class="fas fa-shield-alt" aria-hidden="true"></i>
+                                                </ui:fragment>
+                                            </span>
+                                            <div class="vinculo-texto">
+                                                <strong class="vinculo-nome">#{pedido.nomeTimeOrigem}</strong>
+                                                <h:outputText rendered="#{not empty pedido.cidadeTimeOrigem}" value="#{pedido.cidadeTimeOrigem}"
+                                                              styleClass="vinculo-meta"/>
+                                            </div>
+                                        </div>
+                                        <p class="vinculo-descricao">
+                                            Registrou #{vinculoBean.quantidade(pedido.totalJogos, 'jogo', 'jogos')}
+                                            contra o seu time com o nome
+                                            <strong>#{vinculoBean.nomes(pedido)}</strong>.
+                                            <h:outputText rendered="#{pedido.origem eq 'CONVITE'}" value=" Pedido criado pelo código do convite."/>
+                                        </p>
+                                        <div class="am-actions am-actions--inline">
+                                            <p:commandButton value="Aceitar" icon="fas fa-check" action="#{vinculoBean.aceitar(pedido)}"
+                                                             process="@this" update=":formVinculos:conteudo :formVinculos:msgs"
+                                                             styleClass="ui-button-success"/>
+                                            <p:commandButton value="Recusar" icon="fas fa-xmark" action="#{vinculoBean.recusar(pedido)}"
+                                                             process="@this" update=":formVinculos:conteudo :formVinculos:msgs"
+                                                             styleClass="ui-button-danger ui-button-outlined">
+                                                <p:confirm header="Recusar pedido"
+                                                           message="Os jogos continuam só com #{pedido.nomeTimeOrigem}. Recusar o pedido?"
+                                                           icon="fas fa-triangle-exclamation"/>
+                                            </p:commandButton>
+                                        </div>
+                                    </li>
+                                </ui:repeat>
+                            </ul>
+                        </section>
+                    </ui:fragment>
+
+                    <!-- Jogos registrados contra este time -->
+                    <ui:fragment rendered="#{not empty vinculoBean.vinculos.jogos}">
+                        <section class="am-card vinculo-secao" aria-labelledby="vinculoJogosTitulo">
+                            <h2 id="vinculoJogosTitulo" class="vinculo-titulo">
+                                <i class="fas fa-futbol" aria-hidden="true"></i> Jogos registrados contra você
+                                <h:outputText rendered="#{vinculoBean.totalParaRevisar gt 0}" value="#{vinculoBean.totalParaRevisar} para revisar"
+                                              styleClass="am-chip am-chip--warning vinculo-contador"/>
+                            </h2>
+                            <p class="vinculo-ajuda">Confira o placar. Confirmados entram no seu Meu Scout; contestados ficam de fora.
+                                Se você também registrou o mesmo jogo, marque "É o mesmo jogo" para não contar duas vezes.</p>
+                            <ul class="vinculo-lista">
+                                <ui:repeat value="#{vinculoBean.jogosOrdenados}" var="jogo">
+                                    <li class="vinculo-item vinculo-jogo">
+                                        <div class="vinculo-jogo-topo">
+                                            <span class="vinculo-meta">
+                                                <h:outputText value="#{jogo.dataHora}">
+                                                    <f:convertDateTime type="localDateTime" pattern="dd/MM/yyyy 'às' HH:mm"/>
+                                                </h:outputText>
+                                                · #{jogo.modalidade.descricao}
+                                                <h:outputText rendered="#{not empty jogo.categoria}" value=" · #{jogo.categoria.descricao}"/>
+                                            </span>
+                                            <span class="am-chip #{vinculoBean.classeSituacao(jogo)}">#{vinculoBean.descricaoSituacao(jogo)}</span>
+                                        </div>
+                                        <strong class="vinculo-placar">#{vinculoBean.placar(jogo)}</strong>
+                                        <span class="vinculo-meta">
+                                            Registrado por #{jogo.nomeTimeOrigem} como "#{jogo.nomeRegistrado}"
+                                            <h:outputText rendered="#{not empty jogo.nomeCampo}" value=" · #{jogo.nomeCampo}"/>
+                                        </span>
+                                        <h:outputText rendered="#{not empty jogo.motivo}" value="Sua observação: #{jogo.motivo}"
+                                                      styleClass="vinculo-motivo"/>
+                                        <div class="am-actions am-actions--inline vinculo-acoes">
+                                            <p:commandButton value="Confirmar" icon="fas fa-check" rendered="#{jogo.situacao ne 'CONFIRMADA'}"
+                                                             action="#{vinculoBean.confirmar(jogo)}" process="@this"
+                                                             update=":formVinculos:conteudo :formVinculos:msgs" styleClass="ui-button-success"/>
+                                            <p:commandButton value="#{jogo.situacao eq 'CONTESTADA' ? 'Editar contestação' : 'Contestar'}"
+                                                             icon="fas fa-flag" action="#{vinculoBean.abrirContestacao(jogo)}" process="@this"
+                                                             update=":formContestar" oncomplete="PF('dlgContestar').show();"
+                                                             styleClass="ui-button-danger ui-button-outlined"/>
+                                            <p:commandButton value="É o mesmo jogo" icon="fas fa-clone"
+                                                             rendered="#{not empty jogo.possiveisDuplicados and jogo.situacao ne 'DUPLICADA'}"
+                                                             action="#{vinculoBean.abrirDuplicidade(jogo)}" process="@this"
+                                                             update=":formDuplicado" oncomplete="PF('dlgDuplicado').show();"
+                                                             styleClass="ui-button-secondary ui-button-outlined"/>
+                                        </div>
+                                    </li>
+                                </ui:repeat>
+                            </ul>
+                        </section>
+                    </ui:fragment>
+
+                    <!-- Código do convite -->
+                    <section class="am-card vinculo-secao" aria-labelledby="vinculoCodigoTitulo">
+                        <h2 id="vinculoCodigoTitulo" class="vinculo-titulo">
+                            <i class="fas fa-ticket" aria-hidden="true"></i> Tenho um código de convite
+                        </h2>
+                        <p class="vinculo-ajuda">Outro time mandou um convite com código? Informe aqui para trazer os jogos que ele registrou contra vocês.</p>
+                        <h:panelGroup id="painelCodigo" layout="block" styleClass="vinculo-codigo">
+                            <p:outputLabel for="codigo" value="Código do convite" styleClass="am-sr-only"/>
+                            <p:inputText id="codigo" value="#{vinculoBean.codigo}" maxlength="20" placeholder="Ex: K7M2QX9A"
+                                         pt:autocapitalize="characters" pt:autocomplete="off" pt:spellcheck="false"
+                                         styleClass="vinculo-codigo-campo"/>
+                            <p:commandButton id="btnCodigo" value="Usar código" icon="fas fa-arrow-right" action="#{vinculoBean.usarCodigo}"
+                                             process="@this codigo" update=":formVinculos:conteudo :formVinculos:msgs"/>
+                            <p:defaultCommand target="btnCodigo" scope="painelCodigo"/>
+                        </h:panelGroup>
+                    </section>
+
+                    <!-- Adversários registrados por este time -->
+                    <section class="am-card vinculo-secao" aria-labelledby="vinculoMeusTitulo">
+                        <h2 id="vinculoMeusTitulo" class="vinculo-titulo">
+                            <i class="fas fa-people-arrows" aria-hidden="true"></i> Adversários dos seus registros
+                        </h2>
+                        <p class="vinculo-ajuda">Seu adversário já tem cadastro no Arena Match? Vincule o nome usado nos seus registros
+                            ao time dele. Se você usou nomes diferentes para o mesmo time, marque todos no mesmo pedido.</p>
+                        <ui:fragment rendered="#{empty vinculoBean.vinculos.meusAdversarios}">
+                            <div class="am-empty">
+                                <i class="fas fa-calendar-plus" aria-hidden="true"></i>
+                                <span>Você ainda não registrou jogos fora do Arena Match.</span>
+                            </div>
+                        </ui:fragment>
+                        <ul class="vinculo-lista">
+                            <ui:repeat value="#{vinculoBean.vinculos.meusAdversarios}" var="adv">
+                                <li class="vinculo-item vinculo-adversario">
+                                    <div class="vinculo-adversario-topo">
+                                        <div class="vinculo-texto">
+                                            <strong class="vinculo-nome">#{adv.nome}</strong>
+                                            <span class="vinculo-meta">#{vinculoBean.quantidade(adv.totalJogos, 'jogo registrado', 'jogos registrados')}</span>
+                                        </div>
+                                        <h:outputText rendered="#{adv.situacao eq 'VINCULADO'}" value="Vinculado" styleClass="am-chip am-chip--success"/>
+                                        <h:outputText rendered="#{adv.situacao eq 'PENDENTE'}" value="Aguardando resposta" styleClass="am-chip am-chip--warning"/>
+                                    </div>
+
+                                    <ui:fragment rendered="#{adv.situacao eq 'VINCULADO'}">
+                                        <span class="vinculo-descricao">
+                                            Ligado a <strong>#{adv.nomeTimeVinculado}</strong>:
+                                            #{adv.jogosConfirmados} confirmado(s), #{adv.jogosContestados} contestado(s),
+                                            #{adv.jogosDuplicados} já registrado(s) por eles.
+                                        </span>
+                                        <div class="am-actions am-actions--inline vinculo-acoes">
+                                            <p:commandButton value="Desfazer vínculo" icon="fas fa-link-slash" action="#{vinculoBean.desfazer(adv.id)}"
+                                                             process="@this" update=":formVinculos:conteudo :formVinculos:msgs"
+                                                             styleClass="ui-button-danger ui-button-outlined">
+                                                <p:confirm header="Desfazer vínculo"
+                                                           message="Os jogos continuam com você, mas saem do Meu Scout de #{adv.nomeTimeVinculado}. Desfazer?"
+                                                           icon="fas fa-triangle-exclamation"/>
+                                            </p:commandButton>
+                                        </div>
+                                    </ui:fragment>
+
+                                    <ui:fragment rendered="#{adv.situacao eq 'PENDENTE'}">
+                                        <span class="vinculo-descricao">Pedido enviado para <strong>#{adv.nomeTimePedido}</strong>.</span>
+                                        <div class="am-actions am-actions--inline vinculo-acoes">
+                                            <p:commandButton value="Cancelar pedido" icon="fas fa-xmark" action="#{vinculoBean.cancelar(adv.idPedidoPendente)}"
+                                                             process="@this" update=":formVinculos:conteudo :formVinculos:msgs"
+                                                             styleClass="ui-button-secondary ui-button-outlined">
+                                                <p:confirm header="Cancelar pedido" message="Cancelar o pedido de vínculo?"
+                                                           icon="fas fa-triangle-exclamation"/>
+                                            </p:commandButton>
+                                        </div>
+                                    </ui:fragment>
+
+                                    <ui:fragment rendered="#{adv.situacao eq 'LIVRE'}">
+                                        <span class="vinculo-descricao">
+                                            Código do convite: <strong class="vinculo-codigo-valor">#{adv.codigoConvite}</strong>
+                                        </span>
+                                        <div class="am-actions am-actions--inline vinculo-acoes">
+                                            <p:commandButton value="Vincular a um time" icon="fas fa-link" action="#{vinculoBean.abrirVincular(adv)}"
+                                                             process="@this" update=":formVincular" oncomplete="PF('dlgVincular').show();"
+                                                             styleClass="ui-button-outlined"/>
+                                        </div>
+                                    </ui:fragment>
+                                </li>
+                            </ui:repeat>
+                        </ul>
+                    </section>
+
+                    <!-- Times que vincularam um adversário a este time -->
+                    <ui:fragment rendered="#{not empty vinculoBean.vinculos.vinculadosAMim}">
+                        <section class="am-card vinculo-secao" aria-labelledby="vinculoAMimTitulo">
+                            <h2 id="vinculoAMimTitulo" class="vinculo-titulo">
+                                <i class="fas fa-link" aria-hidden="true"></i> Times ligados a você
+                            </h2>
+                            <ul class="vinculo-lista">
+                                <ui:repeat value="#{vinculoBean.vinculos.vinculadosAMim}" var="ativo">
+                                    <li class="vinculo-item">
+                                        <div class="vinculo-time">
+                                            <span class="vinculo-escudo">
+                                                <ui:fragment rendered="#{not empty ativo.escudoTimeOrigem}">
+                                                    <h:graphicImage value="#{ativo.escudoTimeOrigem}" alt=""/>
+                                                </ui:fragment>
+                                                <ui:fragment rendered="#{empty ativo.escudoTimeOrigem}">
+                                                    <i class="fas fa-shield-alt" aria-hidden="true"></i>
+                                                </ui:fragment>
+                                            </span>
+                                            <div class="vinculo-texto">
+                                                <strong class="vinculo-nome">#{ativo.nomeTimeOrigem}</strong>
+                                                <span class="vinculo-meta">Registra os jogos contra você como "#{ativo.nomeAdversario}"</span>
+                                            </div>
+                                        </div>
+                                        <div class="am-actions am-actions--inline vinculo-acoes">
+                                            <p:commandButton value="Desfazer vínculo" icon="fas fa-link-slash" action="#{vinculoBean.desfazer(ativo.idAdversario)}"
+                                                             process="@this" update=":formVinculos:conteudo :formVinculos:msgs"
+                                                             styleClass="ui-button-danger ui-button-outlined">
+                                                <p:confirm header="Desfazer vínculo"
+                                                           message="Os jogos de #{ativo.nomeTimeOrigem} com o nome &quot;#{ativo.nomeAdversario}&quot; saem do seu Meu Scout. Desfazer?"
+                                                           icon="fas fa-triangle-exclamation"/>
+                                            </p:commandButton>
+                                        </div>
+                                    </li>
+                                </ui:repeat>
+                            </ul>
+                        </section>
+                    </ui:fragment>
+                </ui:fragment>
+            </h:panelGroup>
+        </h:form>
+
+        <!-- Diálogo: vincular nomes do adversário a um time cadastrado -->
+        <p:dialog header="Vincular a um time" widgetVar="dlgVincular" modal="true" responsive="true" fitViewport="true"
+                  width="560" resizable="false" draggable="false" closeOnEscape="true" styleClass="vinculo-dialogo">
+            <h:form id="formVincular">
+                <h:panelGroup rendered="#{vinculoBean.adversarioBase ne null}" layout="block" styleClass="am-stack vinculo-dialogo-corpo">
+                    <ui:fragment rendered="#{vinculoBean.timeEscolhido eq null}">
+                        <h:panelGroup id="painelBusca" layout="block" styleClass="am-field">
+                            <p:outputLabel for="termoBusca" value="Nome do time no Arena Match" styleClass="am-field-label"/>
+                            <div class="vinculo-busca">
+                                <p:inputText id="termoBusca" value="#{vinculoBean.termoBusca}" maxlength="60"
+                                             placeholder="Digite pelo menos 3 letras" pt:autocomplete="off"/>
+                                <p:commandButton id="btnBuscar" value="Buscar" icon="fas fa-magnifying-glass" action="#{vinculoBean.buscarTimes}"
+                                                 process="@this termoBusca" update=":formVincular :formVinculos:msgs"/>
+                            </div>
+                            <p:defaultCommand target="btnBuscar" scope="painelBusca"/>
+                        </h:panelGroup>
+                        <ui:fragment rendered="#{vinculoBean.buscaFeita and empty vinculoBean.timesEncontrados}">
+                            <div class="am-empty">
+                                <i class="fas fa-magnifying-glass" aria-hidden="true"></i>
+                                <span>Nenhum time encontrado. Se o adversário ainda não tem cadastro, mande o convite com o código.</span>
+                            </div>
+                        </ui:fragment>
+                        <ul class="vinculo-lista vinculo-lista--compacta">
+                            <ui:repeat value="#{vinculoBean.timesEncontrados}" var="encontrado">
+                                <li>
+                                    <p:commandLink action="#{vinculoBean.escolherTime(encontrado)}" process="@this" update=":formVincular"
+                                                   styleClass="vinculo-opcao-time">
+                                        <span class="vinculo-escudo">
+                                            <ui:fragment rendered="#{not empty encontrado.escudo}">
+                                                <h:graphicImage value="#{encontrado.escudo}" alt=""/>
+                                            </ui:fragment>
+                                            <ui:fragment rendered="#{empty encontrado.escudo}">
+                                                <i class="fas fa-shield-alt" aria-hidden="true"></i>
+                                            </ui:fragment>
+                                        </span>
+                                        <span class="vinculo-texto">
+                                            <strong class="vinculo-nome">#{encontrado.nome}</strong>
+                                            <h:outputText rendered="#{not empty encontrado.cidade}"
+                                                          value="#{encontrado.cidade}#{empty encontrado.uf ? '' : '/'.concat(encontrado.uf)}"
+                                                          styleClass="vinculo-meta"/>
+                                        </span>
+                                        <i class="fas fa-chevron-right vinculo-seta" aria-hidden="true"></i>
+                                    </p:commandLink>
+                                </li>
+                            </ui:repeat>
+                        </ul>
+                    </ui:fragment>
+
+                    <ui:fragment rendered="#{vinculoBean.timeEscolhido ne null}">
+                        <div class="vinculo-escolhido">
+                            <span class="vinculo-meta">Time escolhido</span>
+                            <strong class="vinculo-nome">#{vinculoBean.timeEscolhido.nome}</strong>
+                            <p:commandLink value="Trocar" action="#{vinculoBean.trocarTime}" process="@this" update=":formVincular"
+                                           styleClass="vinculo-link am-touch"/>
+                        </div>
+                        <div class="am-field">
+                            <p:outputLabel for="nomes" value="Nomes usados nos seus registros" styleClass="am-field-label"/>
+                            <p:selectManyCheckbox id="nomes" value="#{vinculoBean.idsEscolhidos}" layout="pageDirection"
+                                                  converter="jakarta.faces.Long" styleClass="vinculo-nomes">
+                                <f:selectItems value="#{vinculoBean.nomesDisponiveis}" var="item"
+                                               itemValue="#{item.id}" itemLabel="#{vinculoBean.rotuloNome(item)}"/>
+                            </p:selectManyCheckbox>
+                            <span class="am-field-hint">Marque só os nomes que são deste time. Ele precisa aceitar o pedido.</span>
+                        </div>
+                        <div class="am-actions am-actions--end">
+                            <p:commandButton value="Cancelar" type="button" onclick="PF('dlgVincular').hide();"
+                                             styleClass="ui-button-secondary ui-button-outlined"/>
+                            <p:commandButton value="Enviar pedido" icon="fas fa-paper-plane" action="#{vinculoBean.solicitar}"
+                                             process="@this nomes" update=":formVincular :formVinculos:conteudo :formVinculos:msgs"/>
+                        </div>
+                    </ui:fragment>
+                </h:panelGroup>
+            </h:form>
+        </p:dialog>
+
+        <!-- Diálogo: contestar um jogo -->
+        <p:dialog header="Contestar jogo" widgetVar="dlgContestar" modal="true" responsive="true" fitViewport="true"
+                  width="520" resizable="false" draggable="false" closeOnEscape="true" styleClass="vinculo-dialogo">
+            <h:form id="formContestar">
+                <h:panelGroup rendered="#{vinculoBean.jogoSelecionado ne null}" layout="block" styleClass="am-stack vinculo-dialogo-corpo">
+                    <strong class="vinculo-placar">#{vinculoBean.placar(vinculoBean.jogoSelecionado)}</strong>
+                    <div class="am-field">
+                        <p:outputLabel for="motivoContestar" value="O que está errado?" styleClass="am-field-label"/>
+                        <p:inputTextarea id="motivoContestar" value="#{vinculoBean.motivo}" maxlength="300" rows="3" autoResize="false"
+                                         counter="contadorContestar" counterTemplate="{0} caracteres restantes"
+                                         placeholder="Ex: o placar certo foi 3 x 2"/>
+                        <h:outputText id="contadorContestar" styleClass="am-field-hint"/>
+                    </div>
+                    <div class="am-actions am-actions--end">
+                        <p:commandButton value="Cancelar" type="button" onclick="PF('dlgContestar').hide();"
+                                         styleClass="ui-button-secondary ui-button-outlined"/>
+                        <p:commandButton value="Contestar" icon="fas fa-flag" action="#{vinculoBean.contestar}"
+                                         process="@this motivoContestar" update=":formVinculos:conteudo :formVinculos:msgs"
+                                         styleClass="ui-button-danger"/>
+                    </div>
+                </h:panelGroup>
+            </h:form>
+        </p:dialog>
+
+        <!-- Diálogo: o jogo já foi registrado por este time -->
+        <p:dialog header="É o mesmo jogo" widgetVar="dlgDuplicado" modal="true" responsive="true" fitViewport="true"
+                  width="560" resizable="false" draggable="false" closeOnEscape="true" styleClass="vinculo-dialogo">
+            <h:form id="formDuplicado">
+                <h:panelGroup rendered="#{vinculoBean.jogoSelecionado ne null}" layout="block" styleClass="am-stack vinculo-dialogo-corpo">
+                    <span class="vinculo-descricao">
+                        #{vinculoBean.jogoSelecionado.nomeTimeOrigem} registrou <strong>#{vinculoBean.placar(vinculoBean.jogoSelecionado)}</strong>.
+                        Qual registro do seu time é este mesmo jogo?
+                    </span>
+                    <div class="am-field">
+                        <p:outputLabel for="duplicada" value="Seu registro" styleClass="am-sr-only"/>
+                        <p:selectOneRadio id="duplicada" value="#{vinculoBean.idDuplicada}" layout="pageDirection"
+                                          converter="jakarta.faces.Long" styleClass="vinculo-nomes">
+                            <f:selectItems value="#{vinculoBean.jogoSelecionado.possiveisDuplicados}" var="dup"
+                                           itemValue="#{dup.idPartidaExterna}" itemLabel="#{dup.descricao}"/>
+                        </p:selectOneRadio>
+                    </div>
+                    <div class="am-field">
+                        <p:outputLabel for="motivoDuplicado" styleClass="am-field-label" indicateRequired="false">Observação <span class="vinculo-opcional">(opcional)</span></p:outputLabel>
+                        <p:inputTextarea id="motivoDuplicado" value="#{vinculoBean.motivo}" maxlength="300" rows="2" autoResize="false"/>
+                    </div>
+                    <span class="am-field-hint">O jogo fica só com o seu registro no Meu Scout, sem contar duas vezes.</span>
+                    <div class="am-actions am-actions--end">
+                        <p:commandButton value="Cancelar" type="button" onclick="PF('dlgDuplicado').hide();"
+                                         styleClass="ui-button-secondary ui-button-outlined"/>
+                        <p:commandButton value="Confirmar" icon="fas fa-check" action="#{vinculoBean.marcarDuplicado}"
+                                         process="@this duplicada motivoDuplicado" update=":formVinculos:conteudo :formVinculos:msgs"/>
+                    </div>
+                </h:panelGroup>
+            </h:form>
+        </p:dialog>
+    </ui:define>
+</ui:composition>

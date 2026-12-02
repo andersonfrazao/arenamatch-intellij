@@ -41,10 +41,15 @@ public class PartidaExternaService {
     private final PartidaRepository partidasOficiais;
     private final AgendaRepository agendas;
     private final EntityManager entityManager;
+    private final CodigoConviteService codigosConvite;
+    private final ReconhecimentoPartidaExternaRepository reconhecimentos;
 
     public PartidaExternaService(PartidaExternaRepository partidas, AdversarioExternoRepository adversarios,
             TimeRepository times, UsuarioRepository usuarios, PartidaRepository partidasOficiais,
-            AgendaRepository agendas, EntityManager entityManager) {
+            AgendaRepository agendas, EntityManager entityManager, CodigoConviteService codigosConvite,
+            ReconhecimentoPartidaExternaRepository reconhecimentos) {
+        this.codigosConvite = codigosConvite;
+        this.reconhecimentos = reconhecimentos;
         this.partidas = partidas;
         this.adversarios = adversarios;
         this.times = times;
@@ -262,6 +267,7 @@ public class PartidaExternaService {
                     novo.setTime(time);
                     novo.setNome(nome);
                     novo.setNomeNormalizado(nomeNormalizado);
+                    novo.setCodigoConvite(codigosConvite.gerar());
                     return adversarios.save(novo);
                 });
         PartidaExterna partida = new PartidaExterna();
@@ -313,6 +319,8 @@ public class PartidaExternaService {
             partida.setGolsMandante(placar.getGolsMandante());
             partida.setGolsVisitante(placar.getGolsVisitante());
             partida.setPlacarInformadoEm(LocalDateTime.now());
+            // ARENA-73: placar corrigido volta para a revisão do time vinculado (a resposta anterior era de outro placar).
+            reconhecimentos.findById(partida.getId()).ifPresent(reconhecimentos::delete);
         }
         return converterParaEvento(partida);
     }
@@ -396,6 +404,10 @@ public class PartidaExternaService {
         dto.setStatusPlacar(situacao == SituacaoPartidaExterna.REALIZADO ? "INFORMADO" : "PENDENTE");
         dto.setGolsMandante(partida.getGolsMandante());
         dto.setGolsVisitante(partida.getGolsVisitante());
+        AdversarioExterno adversario = partida.getAdversario();
+        if (adversario != null && adversario.getTimeVinculado() == null) {
+            dto.setCodigoConviteAdversario(adversario.getCodigoConvite());
+        }
         return dto;
     }
 

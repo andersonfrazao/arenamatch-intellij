@@ -12,6 +12,7 @@
     const BOLA = "⚽";
     const CELULAR = "📲";
     const GLOBO = "🌐";
+    const CHAVE = "🔑";
 
     let mensagem = "";
     let arquivo = null;
@@ -29,6 +30,8 @@
         const dados = jogo ? jogo.querySelector(".flyer-match-data") : null;
         const adversario = botao.dataset.conviteAdversario || "adversário";
         const meuTime = botao.dataset.conviteMeuTime || "";
+        // ARENA-73: o código liga os jogos registrados ao time quando ele se cadastra.
+        const codigo = /^[A-Z0-9]{8}$/.test(botao.dataset.conviteCodigo || "") ? botao.dataset.conviteCodigo : "";
         const situacao = texto(dados, ".flyer-situacao") || "AGENDADO";
         const data = texto(dados, ".flyer-date");
         const hora = texto(dados, ".flyer-time");
@@ -45,16 +48,22 @@
             sobreOJogo = "Valeu pelo jogo de " + data + ".";
         }
 
+        const linhasCodigo = codigo
+            ? ["", CHAVE + " No cadastro, use o código " + codigo + " para trazer o histórico dos nossos jogos."]
+            : [];
+        const linkSite = codigo ? LINK_SITE + "/cadastro.xhtml?convite=" + codigo : LINK_SITE;
+
         return [
             "Fala, " + adversario + "! " + BOLA,
             sobreOJogo,
             "",
             "A gente organiza nossos amistosos pelo Arena Match: agenda, desafios e placar dos jogos de futebol amador. "
-                + "Cadastre o seu time também e vamos marcar os próximos por lá!",
+                + "Cadastre o seu time também e vamos marcar os próximos por lá!"
+        ].concat(linhasCodigo, [
             "",
             CELULAR + " Baixe o app: " + LINK_LOJA,
-            GLOBO + " Ou acesse pelo navegador: " + LINK_SITE
-        ].concat(meuTime ? ["", "Abraço, " + meuTime + "."] : []).join("\n");
+            GLOBO + " Ou cadastre pelo navegador: " + linkSite
+        ]).concat(meuTime ? ["", "Abraço, " + meuTime + "."] : []).join("\n");
     }
 
     function elemento(id) {

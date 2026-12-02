@@ -1,6 +1,7 @@
 package br.com.arenamatch.entity;
 
 import jakarta.persistence.*;
+import java.time.LocalDateTime;
 import lombok.Getter;
 import lombok.Setter;
 
@@ -23,4 +24,16 @@ public class AdversarioExterno {
 
     @Column(name = "nome_normalizado", nullable = false, length = 120)
     private String nomeNormalizado;
+
+    /** Código do convite (ARENA-73): vai no link e pode ser digitado no cadastro do adversário. */
+    @Column(name = "codigo_convite", nullable = false, unique = true, length = 8, updatable = false)
+    private String codigoConvite;
+
+    /** Time cadastrado que reconheceu ser este adversário (ARENA-73). Vazio enquanto não houver vínculo. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "id_time_vinculado")
+    private Time timeVinculado;
+
+    @Column(name = "vinculado_em")
+    private LocalDateTime vinculadoEm;
 }

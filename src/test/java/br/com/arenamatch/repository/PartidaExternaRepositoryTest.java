@@ -6,6 +6,7 @@ import br.com.arenamatch.enums.*;
 import br.com.arenamatch.service.PartidaExternaService;
 import br.com.arenamatch.service.AgendaService;
 import br.com.arenamatch.service.HorarioJogoService;
+import br.com.arenamatch.service.CodigoConviteService;
 import jakarta.persistence.EntityManager;
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -38,7 +39,7 @@ import static org.junit.jupiter.api.Assertions.*;
         "spring.jpa.hibernate.ddl-auto=none", "spring.flyway.enabled=true", "spring.jpa.show-sql=false"})
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @ActiveProfiles("test")
-@Import({PartidaExternaService.class, AgendaService.class, HorarioJogoService.class})
+@Import({PartidaExternaService.class, AgendaService.class, HorarioJogoService.class, CodigoConviteService.class})
 @EnabledIfEnvironmentVariable(named = "ARENA70_TEST_DB_URL", matches = ".+")
 class PartidaExternaRepositoryTest {
     @Autowired private EntityManager em;
@@ -46,6 +47,7 @@ class PartidaExternaRepositoryTest {
     @Autowired private AgendaService agendaService;
     @Autowired private PartidaExternaRepository partidas;
     @Autowired private AdversarioExternoRepository adversarios;
+    @Autowired private ReconhecimentoPartidaExternaRepository reconhecimentos;
     @Autowired private PartidaRepository oficiais;
     @Autowired private TimeRepository times;
     @Autowired private PlatformTransactionManager transactionManager;
@@ -410,6 +412,95 @@ class PartidaExternaRepositoryTest {
         assertEquals("Campo novo", evento.getNomeCampo());
         assertEquals(0, new BigDecimal("80.00").compareTo(evento.getTaxaRegistroManual()));
         assertEquals("Arena do Mandante", service.buscar(comCampo).getNomeCampo());
+    }
+
+    /**
+     * ARENA-73: jogo que A registrou contra "União de teste", vinculado ao time B cadastrado. Só o confirmado por B
+     * entra no Meu Scout de B, na visão dele (mando e placar invertidos), e nunca no ranking oficial.
+     */
+    @Test
+    void jogoVinculadoConfirmadoEntraNoScoutDoTimeVinculadoNaVisaoDele() {
+        Time timeA = criarTimeComAgenda();
+        timeA.setNome("Real Várzea");
+        Time timeB = criarTime();
+        timeB.setNome("União FC");
+        timeB.setNomeCampo("Campo do União");
+        em.flush();
+
+        // A é visitante nos registros (sem mando de campo): o "União de teste" é o mandante.
+        autenticar(timeA.getResponsavel().getEmail());
+        var semCampo = dados();
+        semCampo.setData(LocalDate.now().minusDays(3));
+        semCampo.setNomeCampo(null);
+        semCampo.setGolsMandante(3);
+        semCampo.setGolsVisitante(1);
+        Long confirmado = service.registrar(semCampo).getIdPartidaExterna();
+        Long contestado = registrarOffline(LocalDate.now().minusDays(4), 0, 0);
+        registrarOffline(LocalDate.now().minusDays(5), null, null);
+        Long cancelado = registrarOffline(LocalDate.now().minusDays(6), 2, 2);
+        service.cancelar(cancelado);
+        em.flush();
+
+        AdversarioExterno uniao = partidas.findById(confirmado).orElseThrow().getAdversario();
+        assertNotNull(uniao.getCodigoConvite(), "adversário novo ganha código do convite");
+        assertEquals(uniao.getCodigoConvite(), partidas.listarJogosDoScout(timeA.getId(), "FUTEBOL_CAMPO",
+                LocalDateTime.of(1900, 1, 1, 0, 0), false, true, 10, 0).getFirst().get("codigo_convite", String.class));
+        assertEquals(uniao.getId(), adversarios.findByCodigoConvite(uniao.getCodigoConvite()).orElseThrow().getId());
+
+        uniao.setTimeVinculado(timeB);
+        uniao.setVinculadoEm(LocalDateTime.now());
+        em.flush();
+        assertEquals(2, partidas.contarJogosParaRevisar(timeB.getId()), "com placar e sem cancelados");
+        assertEquals(2, partidas.buscarJogosDosVinculos(timeB.getId()).size());
+        assertTrue(partidas.listarJogosDoScout(timeB.getId(), "FUTEBOL_CAMPO",
+                LocalDateTime.of(1900, 1, 1, 0, 0), false, true, 10, 0).isEmpty(), "sem revisão não conta");
+
+        responder(confirmado, timeB, SituacaoReconhecimento.CONFIRMADA);
+        responder(contestado, timeB, SituacaoReconhecimento.CONTESTADA);
+        em.flush();
+        assertEquals(0, partidas.contarJogosParaRevisar(timeB.getId()));
+
+        var jogosB = partidas.listarJogosDoScout(timeB.getId(), "FUTEBOL_CAMPO",
+                LocalDateTime.of(1900, 1, 1, 0, 0), true, true, 10, 0);
+        assertEquals(1, jogosB.size());
+        var jogo = jogosB.getFirst();
+        assertEquals(confirmado, ((Number) jogo.get("id")).longValue());
+        assertEquals("MANUAL", jogo.get("origem", String.class));
+        assertEquals(Boolean.TRUE, jogo.get("sou_mandante", Boolean.class));
+        assertEquals(3, ((Number) jogo.get("gols_pro")).intValue());
+        assertEquals(1, ((Number) jogo.get("gols_contra")).intValue());
+        assertEquals("Real Várzea", jogo.get("nome_adversario", String.class));
+        assertEquals("Campo do União", jogo.get("nome_campo", String.class), "sem campo no registro: cadastro do mandante");
+        assertEquals("Real Várzea", jogo.get("registrado_por", String.class));
+        assertNull(jogo.get("codigo_convite", String.class));
+        var resumoB = porOrigem(partidas.resumirScout(timeB.getId(), "FUTEBOL_CAMPO",
+                LocalDateTime.of(1900, 1, 1, 0, 0), true, true));
+        assertEquals(List.of(1, 1, 0, 0, 3, 1), resumoB.get("MANUAL"));
+        assertTrue(oficiais.buscarRankingPorModalidade("FUTEBOL_CAMPO").isEmpty(), "vínculo não pontua no ranking");
+
+        // O time A continua vendo os próprios registros, agora sem o convite.
+        assertNull(partidas.listarJogosDoScout(timeA.getId(), "FUTEBOL_CAMPO",
+                LocalDateTime.of(1900, 1, 1, 0, 0), false, true, 10, 0).getFirst().get("codigo_convite", String.class));
+        var respostas = partidas.contarRespostasDosVinculos(timeA.getId());
+        assertEquals(2, respostas.size());
+
+        // Desfazer: as respostas de B somem e o jogo sai do Meu Scout dele.
+        assertEquals(2, reconhecimentos.apagarDoAdversario(uniao.getId(), timeB.getId()));
+        uniao.setTimeVinculado(null);
+        uniao.setVinculadoEm(null);
+        em.flush();
+        assertTrue(partidas.listarJogosDoScout(timeB.getId(), "FUTEBOL_CAMPO",
+                LocalDateTime.of(1900, 1, 1, 0, 0), true, true, 10, 0).isEmpty());
+    }
+
+    private void responder(Long idPartida, Time time, SituacaoReconhecimento situacao) {
+        ReconhecimentoPartidaExterna resposta = new ReconhecimentoPartidaExterna();
+        resposta.setIdPartidaExterna(idPartida);
+        resposta.setIdTime(time.getId());
+        resposta.setSituacao(situacao);
+        resposta.setMotivo(situacao == SituacaoReconhecimento.CONTESTADA ? "Placar errado" : null);
+        resposta.setRespondidoEm(LocalDateTime.now());
+        em.persist(resposta);
     }
 
     private Long registrarOffline(LocalDate data, Integer golsMandante, Integer golsVisitante) {

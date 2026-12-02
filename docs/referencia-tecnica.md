@@ -296,7 +296,26 @@ As estatísticas oficiais e o ranking são derivados da tabela `partida`. O plac
 - **App Android (ARENA-104):** o WebView não tem `navigator.share` nem baixa `blob:`. Quando o app expõe o canal JavaScript `ArenaMatchApp`, `flyer.js` envia `{acao: "compartilharImagem", nome, tipo, imagem (base64), texto}` por `postMessage`, e o app abre o compartilhamento do Android (`share_plus`). Nesse caso "Enviar convite com imagem" e o "Compartilhar" do flyer usam o canal, e "Baixar imagem" fica oculto. Sem o canal (navegador ou versão antiga do app), o comportamento é o do navegador.
 - O flyer do convite reaproveita o de jogo (`ArenaMatchFlyer.renderizar(botao, "convite")`). Jogo já realizado mostra "Fim de jogo" e o placar no lugar do "VS", e o rodapé traz o selo da Play Store e o endereço do site. O botão "Gerar flyer" continua com o layout original.
 - Os dados do flyer ficam em `.flyer-match-data`, no cartão (`.agenda-evento` ou `.flyer-jogo`): nomes, data, horário, campo, endereço, `flyer-situacao` e os gols do mandante e do visitante.
-- O vínculo do adversário com um time cadastrado (ARENA-73) foi adiado; por isso o botão aparece em toda partida externa.
+- Desde a ARENA-73, o botão só aparece enquanto o adversário não tem vínculo, e a mensagem leva o código do convite e o link `/cadastro.xhtml?convite=CODIGO` (atributo `data-convite-codigo`).
+
+#### 3.6.4. Vínculo do adversário externo (ARENA-73)
+
+- **Para que serve:** o time A registrou jogos contra "União", que depois se cadastrou como time B. O vínculo é **por adversário** (`adversario_externo.id_time_vinculado`): os jogos continuam sendo de A (autoria e dados originais), e B passa a vê-los. Nada é copiado. Vale para **todos os planos**.
+- **Código do convite:** cada adversário tem `codigo_convite` (8 caracteres do alfabeto `ABCDEFGHJKMNPQRSTUVWXYZ23456789`, sem 0/O e 1/I/L). Ele é gerado por `CodigoConviteService` na criação do adversário, e a V73.0 preencheu os adversários já existentes. A entrada aceita minúsculas, espaços e hífen (`CodigoConviteService.normalizar`).
+- **Pedido (`solicitacao_vinculo`):** nome igual nunca vincula sozinho; B sempre aceita ou recusa. Há duas origens:
+  - **CONVITE:** B informa o código no cadastro (campo opcional, preenchido pelo `?convite=`) ou em **Vínculos**. O código é validado na finalização do cadastro, e o pedido é criado em `CadastroService.criarConta`. Se o convite deixou de valer nesse meio tempo, o cadastro segue sem o pedido.
+  - **BUSCA:** A escolhe o time cadastrado e marca **um ou mais nomes** do mesmo adversário ("União" e "Uniao F.C."). A tela sugere os nomes parecidos (sem acento, sem pontuação e sem palavras genéricas como FC/EC), mas **não mescla adversários**; a mesclagem fica para uma história separada.
+  - Restrições: um adversário fica em no máximo um pedido pendente e não pode ser pedido se já tem vínculo. A cancela o próprio pedido. Usar de novo o mesmo código não duplica o pedido.
+- **Revisão (`reconhecimento_partida_externa`):** depois de aceitar, B responde cada jogo com placar:
+  - **CONFIRMADA:** entra no Meu Scout de B (aba Partidas externas e Geral), na visão dele, com mando e placar invertidos, "Registrado por A" e sem botão de convite. Sem campo ou taxa no registro, vale o cadastro de quem é o mandante.
+  - **CONTESTADA:** exige um motivo de até 300 caracteres e não conta.
+  - **DUPLICADA:** aponta o registro do próprio B no mesmo dia e na mesma modalidade, e só o registro de B conta.
+  - Jogos vinculados **nunca** entram no ranking oficial (regra da ARENA-70). A agenda de B não muda.
+- **Mudanças:** se A corrigir o placar, a resposta de B é apagada e o jogo volta para revisão. Jogo cancelado sai da revisão e do scout. **Desfazer** o vínculo (A ou B) zera `id_time_vinculado` e apaga as respostas de B sobre aquele adversário; os jogos continuam com A.
+- **Camadas:** `VinculoAdversarioService` (todas as regras, com trava pessimista em adversários e pedidos) → `VinculoController` (`/api/vinculos`: `GET`, `GET /times?nome=`, `POST /pedidos`, `POST /codigo`, `PUT /pedidos/{id}/aceite|recusa|cancelamento`, `PUT /adversarios/{id}/desvinculo`, `PUT /jogos/{id}/reconhecimento`) → `VinculoClient` → `VinculoBean` → `vinculos.xhtml` (`css/vinculos.css`, prefixo `vinculo-`).
+- **Avisos:** `NotificacaoService` inclui os tipos virtuais `VINCULO` (pedido recebido) e `VINCULO_REVISAO` (jogos para revisar), que contam no sino e levam a `/vinculos.xhtml`. O pedido novo é avisado por `/topic/notificacoes/{idTime}`.
+- **Autocomplete do adversário** (`RegistroPartidaBean.completarAdversario`): ignora acento e maiúsculas ("uniao" encontra "União") e mostra primeiro os nomes que começam pelo que foi digitado, para reaproveitar o adversário existente em vez de criar outro. O registro em si continua comparando o nome só sem diferenciar maiúsculas (`nome_normalizado`).
+- **Entradas da tela:** o botão **Vínculos** na Minha Agenda, o link **Ver vínculos** na aba Partidas externas do Meu Scout e os avisos do sino.
 
 ### 3.7. Ligas, chat, notificações e tarefas
 
@@ -370,6 +389,7 @@ Os scripts ficam em `src/main/resources/db/migration`. A árvore analisada cont�
 | `V70.1__ARENA_70_placar_partida_externa.sql` | Placar opcional, preenchimento conjunto e limites de 0 a 99, presente nas alterações locais |
 | `V70.2__ARENA_70_campo_taxa_opcionais_partida_externa.sql` | `nome_campo` e `valor_taxa` aceitam nulo (visitante sem dados do mandante; mandante sem campo ou taxa no cadastro) |
 | `V71.0__ARENA_71_placar_cancelamento_partida_externa.sql` | `cancelada_em` e `placar_informado_em` em `partida_externa`, com índice parcial dos jogos ativos |
+| `V73.0__ARENA_73_vinculo_adversario_externo.sql` | `codigo_convite` (com preenchimento dos existentes), `id_time_vinculado` e `vinculado_em` em `adversario_externo`; tabelas `solicitacao_vinculo`, `solicitacao_vinculo_adversario` e `reconhecimento_partida_externa` |
 
 ### 4.3. Convenção das próximas migrations
 

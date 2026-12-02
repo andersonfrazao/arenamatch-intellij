@@ -32,6 +32,9 @@
                 <p:commandButton value="Registrar jogo" icon="fas fa-calendar-plus"
                                  action="#{minhaAgendaBean.registrarJogo}" ajax="false" immediate="true"
                                  styleClass="agenda-registrar-btn"/>
+                <!-- ARENA-73: vínculos com os adversários dos jogos registrados (todos os planos). -->
+                <p:button value="Vínculos" outcome="/vinculos" icon="fas fa-link"
+                          styleClass="ui-button-outlined agenda-vinculos-btn"/>
                 <button type="button" id="agendaTodosBtn" class="agenda-todos-btn"
                         aria-expanded="false" aria-controls="agendaTodosPainel">
                     <i class="fas fa-list-ul" aria-hidden="true"></i>
@@ -358,9 +361,12 @@
                                                          pt:data-flyer-logo="#{resource['images:logo-arena-match.png']}&amp;v=20260821-2"
                                                          styleClass="ui-button-outlined agenda-btn-flyer"/>
                                     </ui:fragment>
-                                    <!-- ARENA-101: o adversário externo ainda não está no Arena Match; o convite vale para todos os planos. -->
+                                    <!-- ARENA-101: o adversário externo ainda não está no Arena Match; o convite vale para todos os planos.
+                                         ARENA-73: some quando o adversário já tem vínculo; o código vai na mensagem do convite. -->
                                     <p:commandButton type="button" value="Convidar adversário" icon="fas fa-user-plus"
+                                                     rendered="#{not empty evento.codigoConviteAdversario}"
                                                      onclick="ArenaMatchConvite.abrir(this); return false;"
+                                                     pt:data-convite-codigo="#{evento.codigoConviteAdversario}"
                                                      pt:aria-label="Convidar #{evento.posicaoMeuTime eq 'Mandante' ? evento.nomeTimeVisitante : evento.nomeTimeMandante} para o Arena Match"
                                                      pt:data-convite-adversario="#{evento.posicaoMeuTime eq 'Mandante' ? evento.nomeTimeVisitante : evento.nomeTimeMandante}"
                                                      pt:data-convite-meu-time="#{evento.posicaoMeuTime eq 'Mandante' ? evento.nomeTimeMandante : evento.nomeTimeVisitante}"
@@ -710,7 +716,7 @@
         </h:form>
 
         <script src="#{request.contextPath}/js/flyer.js?v=101.2"></script>
-        <script src="#{request.contextPath}/js/convite.js?v=101.2"></script>
+        <script src="#{request.contextPath}/js/convite.js?v=73.1"></script>
         <script src="#{request.contextPath}/js/agenda.js?v=93"></script>
     </ui:define>
 </ui:composition>

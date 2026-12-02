@@ -12,9 +12,12 @@ import org.springframework.stereotype.Service;
 public class CadastroFormularioService {
 
     private final CadastroValidacaoService cadastroValidacaoService;
+    private final VinculoAdversarioService vinculoAdversarioService;
 
-    public CadastroFormularioService(CadastroValidacaoService cadastroValidacaoService) {
+    public CadastroFormularioService(CadastroValidacaoService cadastroValidacaoService,
+            VinculoAdversarioService vinculoAdversarioService) {
         this.cadastroValidacaoService = cadastroValidacaoService;
+        this.vinculoAdversarioService = vinculoAdversarioService;
     }
 
     public void validarAvancoResponsavel(CadastroDTO dto, String confirmarSenha, boolean novoCadastro) {
@@ -84,6 +87,8 @@ public class CadastroFormularioService {
         }
         if (novoCadastro) {
             cadastroValidacaoService.validarTermosAceitos(dto);
+            // ARENA-73: código do convite opcional; preenchido, precisa existir e estar livre.
+            vinculoAdversarioService.validarCodigoDoCadastro(dto.getCodigoConvite());
         }
 
         if (agenda == null || agenda.isEmpty()) {

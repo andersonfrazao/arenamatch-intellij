@@ -16,6 +16,8 @@ public class EventoAgendaDTO {
     private LocalDateTime dataHoraFim;
     private BigDecimal taxaRegistroManual;
     private SituacaoPartidaExterna situacaoRegistroManual;
+    /** Código do convite do adversário do registro manual; vazio quando ele já tem vínculo (ARENA-73). */
+    private String codigoConviteAdversario;
     private Modalidade modalidade;
     private String titulo;      // Ex: "Contra Tabajara FC"
     private String subtitulo;   // Ex: "14:00 - 16:00 • Quadra ZN"

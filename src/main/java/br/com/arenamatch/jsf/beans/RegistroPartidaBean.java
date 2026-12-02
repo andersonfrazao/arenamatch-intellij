@@ -127,9 +127,22 @@ public class RegistroPartidaBean implements Serializable {
         if (dto.getCategoria() == null && categorias.size() == 1) dto.setCategoria(categorias.getFirst());
     }
 
+    /**
+     * Sugestões do campo Adversário, sem diferenciar acento nem maiúsculas ("uniao" encontra "União").
+     * Os nomes que começam pelo que foi digitado vêm primeiro. Reaproveitar o nome evita criar o mesmo
+     * adversário duas vezes (ARENA-73: o vínculo e o código do convite são por adversário).
+     */
     public List<String> completarAdversario(String consulta) {
-        String termo = consulta == null ? "" : consulta.toLowerCase(Locale.ROOT);
-        return adversarios.stream().filter(nome -> nome.toLowerCase(Locale.ROOT).contains(termo)).limit(15).toList();
+        String termo = semAcento(consulta).strip();
+        return adversarios.stream()
+                .filter(nome -> semAcento(nome).contains(termo))
+                .sorted(java.util.Comparator.comparing((String nome) -> !semAcento(nome).startsWith(termo)))
+                .limit(15).toList();
+    }
+
+    private static String semAcento(String texto) {
+        return java.text.Normalizer.normalize(texto == null ? "" : texto, java.text.Normalizer.Form.NFD)
+                .replaceAll("\\p{M}", "").toLowerCase(Locale.ROOT);
     }
 
     /** Modalidades do time que têm dia de jogo na agenda do cadastro. */

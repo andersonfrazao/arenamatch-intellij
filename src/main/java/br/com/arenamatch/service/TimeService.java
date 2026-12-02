@@ -215,6 +215,8 @@ public class TimeService {
         dto.setNomeCampo(linha.get("nome_campo", String.class));
         dto.setEndereco(linha.get("endereco", String.class));
         dto.setValorTaxa(decimal(linha.get("valor_taxa")));
+        dto.setCodigoConvite(linha.get("codigo_convite", String.class));
+        dto.setRegistradoPor(linha.get("registrado_por", String.class));
         return dto;
     }
 

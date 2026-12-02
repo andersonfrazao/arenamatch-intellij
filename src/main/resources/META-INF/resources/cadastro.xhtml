@@ -400,6 +400,17 @@
                                 </h:panelGroup>
                             </section>
 
+                            <!-- ARENA-73: código do convite de um adversário. Vem preenchido pelo link do convite;
+                                 quem baixou o app digita. Os jogos que o adversário registrou chegam como pedido
+                                 de vínculo, para o time aceitar depois de entrar. -->
+                            <h:panelGroup rendered="#{not sessaoBean.logado}" layout="block" styleClass="am-field cad-convite">
+                                <p:outputLabel for="codigoConvite" styleClass="am-field-label" indicateRequired="false">Código de convite <span class="cad-opcional">(opcional)</span></p:outputLabel>
+                                <p:inputText id="codigoConvite" value="#{cadastroBean.dto.codigoConvite}" maxlength="20"
+                                             placeholder="Ex: K7M2QX9A" pt:autocapitalize="characters" pt:autocomplete="off"
+                                             pt:spellcheck="false" pt:aria-describedby="codigoConviteDica"/>
+                                <span id="codigoConviteDica" class="am-field-hint">Recebeu um convite de outro time? Informe o código para trazer os jogos que ele registrou contra vocês.</span>
+                            </h:panelGroup>
+
                             <h:panelGroup rendered="#{not sessaoBean.logado}" layout="block" styleClass="cad-termos">
                                 <p:selectBooleanCheckbox id="aceiteTermos" value="#{cadastroBean.dto.termosAceitos}" widgetVar="chkTermos"
                                                          styleClass="cad-termos-check" pt:aria-describedby="cadTermosTexto"/>

@@ -41,6 +41,8 @@ class PartidaExternaServiceTest {
     @Mock private PartidaRepository partidasOficiais;
     @Mock private AgendaRepository agendas;
     @Mock private EntityManager entityManager;
+    @Mock private CodigoConviteService codigosConvite;
+    @Mock private ReconhecimentoPartidaExternaRepository reconhecimentos;
     @InjectMocks private PartidaExternaService service;
 
     private Time time;
@@ -220,9 +222,12 @@ class PartidaExternaServiceTest {
     void registraVisitanteBasicoComCampoTaxaEOrigemSemCriarTimeOficial() {
         autenticar();
         permitirPersistencia();
+        when(codigosConvite.gerar()).thenReturn("K7M2QX9A");
         var evento = service.registrar(dto);
         assertEquals("União da Vila", evento.getNomeTimeMandante());
         assertEquals("Mocidade FC", evento.getNomeTimeVisitante());
+        // ARENA-73: adversário novo ganha o código do convite, que a agenda usa enquanto não houver vínculo.
+        assertEquals("K7M2QX9A", evento.getCodigoConviteAdversario());
         assertEquals(new BigDecimal("150.00"), evento.getTaxaRegistroManual());
         assertTrue(evento.isRegistroManual());
         assertNull(evento.getIdPartida());
@@ -470,6 +475,8 @@ class PartidaExternaServiceTest {
         assertEquals(3, evento.getGolsMandante());
         assertEquals(1, evento.getGolsVisitante());
         verify(partidas, never()).save(any());
+        // ARENA-73: cada placar diferente volta para a revisão do time vinculado; o reenvio igual não.
+        verify(reconhecimentos, times(2)).findById(70L);
     }
 
     @Test

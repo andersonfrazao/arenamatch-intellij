@@ -46,7 +46,7 @@ class ModalidadeCadastroTest {
 
     @Test void permiteMesmaCategoriaEDiaEmModalidadesDiferentes() {
         CadastroDTO dto = cadastro(Modalidade.FUT_7, Modalidade.FUTSAL);
-        CadastroFormularioService formulario = new CadastroFormularioService(validacao);
+        CadastroFormularioService formulario = new CadastroFormularioService(validacao, mock(VinculoAdversarioService.class));
         DisponibilidadeDTO fut7 = formulario.criarDisponibilidade(dto, List.of(), Categoria.ESPORTE, Modalidade.FUT_7, "Sábado", "09:00", "11:00");
         assertDoesNotThrow(() -> formulario.criarDisponibilidade(dto, List.of(fut7), Categoria.ESPORTE, Modalidade.FUTSAL, "Sábado", "09:00", "11:00"));
         assertThrows(RuntimeException.class, () -> formulario.criarDisponibilidade(dto, List.of(fut7), Categoria.ESPORTE, Modalidade.FUT_7, "Sábado", "09:00", "11:00"));
@@ -54,7 +54,7 @@ class ModalidadeCadastroTest {
 
     @Test void adicionaHorarioDeNovaModalidadeSemEtapaDeCadastroSeparada() {
         CadastroDTO dto = cadastro(Modalidade.FUTEBOL_CAMPO);
-        CadastroFormularioService formulario = new CadastroFormularioService(validacao);
+        CadastroFormularioService formulario = new CadastroFormularioService(validacao, mock(VinculoAdversarioService.class));
         DisponibilidadeDTO horario = formulario.criarDisponibilidade(dto, List.of(), Categoria.VETERANO_35, Modalidade.FUTSAL, "Sábado", "09:00", "11:00");
         assertEquals(Modalidade.FUTSAL, horario.getModalidade());
         assertEquals(Categoria.VETERANO_35.getDescricao(), horario.getCategoria().getDescricao());
@@ -62,7 +62,7 @@ class ModalidadeCadastroTest {
 
     @Test void modalidadeECategoriaSaoObrigatoriasAoAdicionarHorario() {
         CadastroDTO dto = cadastro();
-        CadastroFormularioService formulario = new CadastroFormularioService(validacao);
+        CadastroFormularioService formulario = new CadastroFormularioService(validacao, mock(VinculoAdversarioService.class));
         assertThrows(RuntimeException.class, () -> formulario.criarDisponibilidade(dto, List.of(), Categoria.ESPORTE, null, "Sábado", "09:00", "11:00"));
         assertThrows(RuntimeException.class, () -> formulario.criarDisponibilidade(dto, List.of(), null, Modalidade.FUTSAL, "Sábado", "09:00", "11:00"));
     }

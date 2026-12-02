@@ -589,6 +589,22 @@
 .dsp-jogo--convite > .dsp-jogo-convite { grid-column: 2; }
 .dsp-jogo--convite > .dsp-placar,
 .dsp-jogo--convite > .dsp-jogo-detalhes { grid-column: 1 / -1; }
+
+/* ARENA-73: link para Vínculos na aba Partidas externas. */
+.dsp-link-vinculos {
+    display: inline-block;
+    padding-block: var(--am-space-2);
+    color: var(--am-color-accent-soft);
+    font-weight: 700;
+}
+
+/* ARENA-73: jogo registrado por outro time e confirmado pelo seu. */
+.dsp-jogo-registrado {
+    grid-column: 1 / -1;
+    color: var(--am-color-text-muted);
+    font-size: var(--am-font-size-xs);
+}
+
 /* Celular: só o ícone (o nome vem do aria-label e do title); o texto aparece a partir de 576px. */
 .am-ui .dsp-btn-convite.ui-button {
     min-width: var(--am-touch-target);

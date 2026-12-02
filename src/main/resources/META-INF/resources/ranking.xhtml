@@ -229,7 +229,8 @@
                                 <p class="dsp-secao-sub dsp-scout-origem">
                                     <h:outputText rendered="#{rankingBean.scoutGeral}" value="Todos os jogos: Arena Match e partidas externas. As partidas externas não contam no Ranking geral."/>
                                     <h:outputText rendered="#{rankingBean.scoutMatch}" value="Jogos marcados pelo app, com placar confirmado pelos dois times. São os mesmos do Ranking geral."/>
-                                    <h:outputText rendered="#{rankingBean.scoutExternas}" value="Jogos que você registrou, com placar informado por você. Não contam no Ranking geral."/>
+                                    <h:outputText rendered="#{rankingBean.scoutExternas}" value="Jogos que você registrou e jogos que outros times registraram contra você e você confirmou. Não contam no Ranking geral. "/>
+                                    <h:link rendered="#{rankingBean.scoutExternas}" outcome="/vinculos" value="Ver vínculos" styleClass="dsp-link-vinculos"/>
                                 </p>
                                 <div class="dsp-time dsp-time--resumo">
                                     <span class="dsp-escudo">
@@ -332,17 +333,22 @@
                                                             <h:graphicImage value="#{rankingBean.scout.escudo}" rendered="#{not empty rankingBean.scout.escudo}" alt=""
                                                                             styleClass="#{jogo.mando eq 'MANDANTE' ? 'flyer-shield-home' : 'flyer-shield-away'}"/>
                                                         </div>
-                                                        <div class="dsp-jogo-convite">
+                                                        <!-- ARENA-73: jogo registrado por outro time e confirmado por você (sem convite). -->
+                                                        <h:outputText rendered="#{not empty jogo.registradoPor}" value="Registrado por #{jogo.registradoPor}"
+                                                                      styleClass="dsp-jogo-registrado"/>
+                                                        <!-- Convite só para adversário ainda sem vínculo; leva o código que liga os jogos no cadastro. -->
+                                                        <h:panelGroup rendered="#{not empty jogo.codigoConvite}" layout="block" styleClass="dsp-jogo-convite">
                                                             <p:commandButton type="button" title="Convidar para o Arena Match" value="Convidar" icon="fas fa-user-plus"
                                                                              onclick="ArenaMatchConvite.abrir(this); return false;"
                                                                              pt:aria-label="Convidar #{jogo.nomeAdversario} para o Arena Match"
                                                                              pt:data-convite-adversario="#{jogo.nomeAdversario}"
                                                                              pt:data-convite-meu-time="#{rankingBean.scout.nome}"
+                                                                             pt:data-convite-codigo="#{jogo.codigoConvite}"
                                                                              pt:data-flyer-background="#{resource['images:flyer-login-bg.jpg']}&amp;v=20260821-2"
                                                                              pt:data-flyer-logo="#{resource['images:logo-arena-match.png']}&amp;v=20260821-2"
                                                                              pt:data-flyer-badge="#{resource['images:google-play-badge-pt-br.png']}"
                                                                              styleClass="ui-button-outlined dsp-btn-convite"/>
-                                                        </div>
+                                                        </h:panelGroup>
                                                     </ui:fragment>
                                                 </li>
                                             </ui:repeat>
@@ -372,6 +378,6 @@
 
         <script src="#{request.contextPath}/js/desempenho.js?v=95"></script>
         <script src="#{request.contextPath}/js/flyer.js?v=101.2"></script>
-        <script src="#{request.contextPath}/js/convite.js?v=101.2"></script>
+        <script src="#{request.contextPath}/js/convite.js?v=73.1"></script>
     </ui:define>
 </ui:composition>

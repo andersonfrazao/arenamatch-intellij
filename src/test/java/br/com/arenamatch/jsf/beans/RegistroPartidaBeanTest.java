@@ -62,6 +62,18 @@ class RegistroPartidaBeanTest {
         assertEquals(List.of("União da Vila"), bean.completarAdversario("união"));
     }
 
+    /** ARENA-73: "uniao" encontra "União"; quem começa pelo termo vem primeiro, e a ordem alfabética se mantém. */
+    @Test
+    void autocompleteDoAdversarioIgnoraAcentoEMaiusculas() {
+        RegistroPartidaBean bean = new RegistroPartidaBean();
+        ReflectionTestUtils.setField(bean, "adversarios",
+                List.of("Associação União", "Estrela", "UNIÃO DA VILA", "União FC"));
+        assertEquals(List.of("UNIÃO DA VILA", "União FC", "Associação União"), bean.completarAdversario("uniao"));
+        assertEquals(List.of("Associação União"), bean.completarAdversario("ASSOCIACAO"));
+        assertEquals(List.of("UNIÃO DA VILA"), bean.completarAdversario(" da víla "));
+        assertTrue(bean.completarAdversario("juventude").isEmpty());
+    }
+
     @Test
     void erroDeValidacaoMantemDadosEChaveDoFormulario() {
         PartidaExternaClient client = mock(PartidaExternaClient.class);

@@ -24,4 +24,7 @@ public class JogoRealizadoDTO {
     private String nomeCampo;
     private String endereco;
     private BigDecimal valorTaxa;
+    // ARENA-73: código do convite (registro próprio, adversário sem vínculo) e time que registrou (jogo vinculado).
+    private String codigoConvite;
+    private String registradoPor;
 }

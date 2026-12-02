@@ -40,6 +40,9 @@
 /* ARENA-70: "Registrar jogo" (combinado fora do Arena Match) ao lado de "Jogos marcados". */
 .am-ui .agenda-registrar-btn { width: 100%; }
 
+/* ARENA-73: atalho para Vínculos (jogos registrados entre times antes do cadastro). */
+.am-ui .agenda-vinculos-btn { width: 100%; }
+
 .agenda-todos-btn {
     display: inline-flex;
     align-items: center;
@@ -911,6 +914,7 @@
 @media (min-width: 576px) {
     .agenda-todos-btn { width: auto; }
     .am-ui .agenda-registrar-btn { width: auto; }
+    .am-ui .agenda-vinculos-btn { width: auto; }
 
     .agenda-lista-item { padding: var(--am-space-3) var(--am-space-4); }
 

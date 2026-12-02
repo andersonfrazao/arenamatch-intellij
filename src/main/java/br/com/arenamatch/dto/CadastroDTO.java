@@ -30,6 +30,8 @@ public class CadastroDTO {
     private Double valorTaxa;
     private Boolean mandoCampo; 
     private Boolean termosAceitos;
+    /** Código do convite de um adversário (ARENA-73), vindo do link ou digitado no cadastro. Opcional. */
+    private String codigoConvite;
     
     private List<DisponibilidadeDTO> disponibilidades = new ArrayList<>();
     private List<Modalidade> modalidades = new ArrayList<>();
