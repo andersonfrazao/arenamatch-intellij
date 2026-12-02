@@ -169,6 +169,7 @@ O efeito de vidro usa transparência, bordas claras discretas, sombras e `backdr
 | `css/partidas-externas.css` e `js/registro-jogo.js` | Formulário de registro manual (o cartão na agenda usa `css/agenda.css`, e o atalho, `css/busca.css`) |
 | `js/menu-publico.js` e `js/login-publico.js` | Interações dos menus públicos |
 | `js/flyer.js` | Recursos de geração de imagem disponíveis nas telas que o utilizam |
+| `js/convite.js`, `css/convite.css` e `WEB-INF/template/convite-dialog.xhtml` | Convite ao adversário externo (ARENA-101), na Minha Agenda e no Meu Scout |
 | `js/analytics.js` e `css/analytics.css` | Comportamento e apresentação relacionados a analytics |
 
 Para evoluir telas, reutilizar o template, os componentes PrimeFaces e as classes existentes. Manter rótulos legíveis, foco visível, contraste e espaço para toque. O CSS público já inclui foco destacado e tratamento de movimento reduzido.
@@ -286,6 +287,16 @@ As estatísticas oficiais e o ranking são derivados da tabela `partida`. O plac
 - Na aba Geral, a partida externa usa o mesmo cartão do jogo do app (data, resultado e placar), só com um ícone no canto superior direito (`dsp-jogo-externa`). Na aba Partidas externas, o cartão é compacto: o mando vai entre parênteses depois do adversário, e uma linha mostra o nome do campo e a taxa do visitante gravados no registro. Se o time é mandante e o registro ficou sem campo, endereço ou taxa (cadastro vazio na época), vale o dado atual do cadastro, tanto no Meu Scout (inclusive no total de Taxas) quanto no cartão da Minha Agenda; o que foi gravado no registro nunca é sobrescrito.
 - Métrica **Taxas** em todas as abas (`saldo_taxas` em `resumirScout`): soma as taxas recebidas como mandante (+, azul) e subtrai as pagas como visitante (−, vermelho); o visitante sempre paga. Partida externa usa a taxa do registro; partida do Arena Match usa a taxa atual do cadastro do mandante, porque a tabela `partida` não guarda a taxa do jogo.
 - Acesso igual ao Meu Scout atual: PRO pago ou Trial válido (`AssinaturaService`).
+
+#### 3.6.3. Convidar adversário externo (ARENA-101)
+
+- Botão **Convidar adversário** no cartão da partida externa da Minha Agenda (exceto cancelada) e botão **Convidar** em cada jogo da aba Partidas externas do Meu Scout (só o ícone abaixo de 576px). Vale para **todos os planos**; no Meu Scout, segue o acesso do próprio scout.
+- Tudo acontece no navegador (`js/convite.js`), sem backend: monta a mensagem com os links da Play Store e de `www.arenamatch.app.br` e gera o flyer do convite. O diálogo (`WEB-INF/template/convite-dialog.xhtml`, `css/convite.css`) oferece **Compartilhar convite** (compartilhamento do aparelho com imagem e mensagem, ou só a mensagem quando o aparelho não aceita arquivo), **Enviar no WhatsApp** (`wa.me` com o texto), **Copiar mensagem** e **Baixar imagem**. O app não guarda o contato do adversário e não envia nada sozinho.
+- O link `wa.me` só leva texto; a imagem vai junto apenas pelo compartilhamento do aparelho (`navigator.share` com arquivo), que exige contexto seguro (HTTPS ou `localhost`). Quando é possível, o botão principal vira "Enviar convite com imagem" e o do WhatsApp, "Só a mensagem no WhatsApp"; quando não é (HTTP pelo IP da rede, WebView sem suporte), aparece a dica para baixar a imagem e anexar na conversa.
+- **App Android (ARENA-104):** o WebView não tem `navigator.share` nem baixa `blob:`. Quando o app expõe o canal JavaScript `ArenaMatchApp`, `flyer.js` envia `{acao: "compartilharImagem", nome, tipo, imagem (base64), texto}` por `postMessage`, e o app abre o compartilhamento do Android (`share_plus`). Nesse caso "Enviar convite com imagem" e o "Compartilhar" do flyer usam o canal, e "Baixar imagem" fica oculto. Sem o canal (navegador ou versão antiga do app), o comportamento é o do navegador.
+- O flyer do convite reaproveita o de jogo (`ArenaMatchFlyer.renderizar(botao, "convite")`). Jogo já realizado mostra "Fim de jogo" e o placar no lugar do "VS", e o rodapé traz o selo da Play Store e o endereço do site. O botão "Gerar flyer" continua com o layout original.
+- Os dados do flyer ficam em `.flyer-match-data`, no cartão (`.agenda-evento` ou `.flyer-jogo`): nomes, data, horário, campo, endereço, `flyer-situacao` e os gols do mandante e do visitante.
+- O vínculo do adversário com um time cadastrado (ARENA-73) foi adiado; por isso o botão aparece em toda partida externa.
 
 ### 3.7. Ligas, chat, notificações e tarefas
 

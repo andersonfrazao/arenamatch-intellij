@@ -11,6 +11,7 @@
 
     <ui:define name="conteudo">
         <h:outputStylesheet library="css" name="desempenho.css"/>
+        <h:outputStylesheet library="css" name="convite.css"/>
 
         <!-- Sem acesso (Básico ou teste expirado): explica o que o plano libera. -->
         <ui:fragment rendered="#{not sessaoBean.acessoCompleto}">
@@ -275,7 +276,7 @@
                                     <ui:fragment rendered="#{not empty rankingBean.jogosRealizados}">
                                         <ol class="dsp-jogos">
                                             <ui:repeat value="#{rankingBean.jogosRealizados}" var="jogo">
-                                                <li class="dsp-jogo #{rankingBean.scoutGeral and rankingBean.isExterna(jogo) ? 'dsp-jogo--externa' : ''}" tabindex="-1">
+                                                <li class="dsp-jogo #{rankingBean.scoutGeral and rankingBean.isExterna(jogo) ? 'dsp-jogo--externa' : ''} #{rankingBean.scoutExternas ? 'flyer-jogo dsp-jogo--convite' : ''}" tabindex="-1">
                                                     <div class="dsp-jogo-topo">
                                                         <span class="dsp-resultado dsp-resultado--#{jogo.golsMeuTime gt jogo.golsAdversario ? 'V' : (jogo.golsMeuTime eq jogo.golsAdversario ? 'E' : 'D')}">
                                                             <span aria-hidden="true">#{jogo.golsMeuTime gt jogo.golsAdversario ? 'V' : (jogo.golsMeuTime eq jogo.golsAdversario ? 'E' : 'D')}</span>
@@ -316,6 +317,32 @@
                                                                 </dd>
                                                             </div>
                                                         </dl>
+                                                        <!-- ARENA-101: dados do flyer do convite, na visão mandante x visitante. -->
+                                                        <div class="flyer-match-data" hidden="hidden">
+                                                            <span class="flyer-home-name">#{jogo.mando eq 'MANDANTE' ? rankingBean.scout.nome : jogo.nomeAdversario}</span>
+                                                            <span class="flyer-away-name">#{jogo.mando eq 'MANDANTE' ? jogo.nomeAdversario : rankingBean.scout.nome}</span>
+                                                            <span class="flyer-weekday"><h:outputText value="#{jogo.dataHora}"><f:convertDateTime pattern="EEEE" locale="pt_BR" type="localDateTime"/></h:outputText></span>
+                                                            <span class="flyer-date"><h:outputText value="#{jogo.dataHora}"><f:convertDateTime pattern="dd/MM/yyyy" type="localDateTime"/></h:outputText></span>
+                                                            <span class="flyer-time"><h:outputText value="#{jogo.dataHora}"><f:convertDateTime pattern="HH:mm" type="localDateTime"/></h:outputText></span>
+                                                            <span class="flyer-field-name">#{jogo.nomeCampo}</span>
+                                                            <span class="flyer-address">#{jogo.endereco}</span>
+                                                            <span class="flyer-situacao">REALIZADO</span>
+                                                            <span class="flyer-score-home">#{jogo.mando eq 'MANDANTE' ? jogo.golsMeuTime : jogo.golsAdversario}</span>
+                                                            <span class="flyer-score-away">#{jogo.mando eq 'MANDANTE' ? jogo.golsAdversario : jogo.golsMeuTime}</span>
+                                                            <h:graphicImage value="#{rankingBean.scout.escudo}" rendered="#{not empty rankingBean.scout.escudo}" alt=""
+                                                                            styleClass="#{jogo.mando eq 'MANDANTE' ? 'flyer-shield-home' : 'flyer-shield-away'}"/>
+                                                        </div>
+                                                        <div class="dsp-jogo-convite">
+                                                            <p:commandButton type="button" title="Convidar para o Arena Match" value="Convidar" icon="fas fa-user-plus"
+                                                                             onclick="ArenaMatchConvite.abrir(this); return false;"
+                                                                             pt:aria-label="Convidar #{jogo.nomeAdversario} para o Arena Match"
+                                                                             pt:data-convite-adversario="#{jogo.nomeAdversario}"
+                                                                             pt:data-convite-meu-time="#{rankingBean.scout.nome}"
+                                                                             pt:data-flyer-background="#{resource['images:flyer-login-bg.jpg']}&amp;v=20260821-2"
+                                                                             pt:data-flyer-logo="#{resource['images:logo-arena-match.png']}&amp;v=20260821-2"
+                                                                             pt:data-flyer-badge="#{resource['images:google-play-badge-pt-br.png']}"
+                                                                             styleClass="ui-button-outlined dsp-btn-convite"/>
+                                                        </div>
                                                     </ui:fragment>
                                                 </li>
                                             </ui:repeat>
@@ -338,9 +365,13 @@
                         </ui:fragment>
                     </ui:fragment>
                 </h:panelGroup>
+
+                <ui:include src="/WEB-INF/template/convite-dialog.xhtml"/>
             </h:form>
         </ui:fragment>
 
         <script src="#{request.contextPath}/js/desempenho.js?v=95"></script>
+        <script src="#{request.contextPath}/js/flyer.js?v=101.2"></script>
+        <script src="#{request.contextPath}/js/convite.js?v=101.2"></script>
     </ui:define>
 </ui:composition>

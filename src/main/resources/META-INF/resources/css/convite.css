@@ -1,0 +1,151 @@
+/* =====================================================================
+   ARENA-101: convite ao adversário de partida externa (diálogo e botão).
+   Mobile first: tudo empilhado no celular; botões lado a lado a partir de 576px.
+   ===================================================================== */
+.am-ui .convite-dialog .ui-dialog-content {
+    display: flex;
+    flex-direction: column;
+    gap: var(--am-space-3);
+    padding: var(--am-space-3);
+}
+
+/* Os blocos não encolhem: o conteúdo do diálogo rola, em vez de espremer a mensagem. */
+.am-ui .convite-dialog .ui-dialog-content > * { flex-shrink: 0; }
+
+.convite-intro {
+    margin: 0;
+    color: var(--am-color-text-muted);
+    font-size: var(--am-font-size-sm);
+}
+
+.convite-previa {
+    display: flex;
+    justify-content: center;
+    padding: var(--am-space-2);
+    border: 1px solid rgba(14, 165, 233, 0.36);
+    border-radius: var(--am-radius-md);
+    background: rgba(2, 12, 27, 0.76);
+}
+
+.convite-bloco {
+    display: flex;
+    flex-direction: column;
+    gap: var(--am-space-2);
+}
+
+.convite-bloco[hidden] { display: none; }
+
+/* A prévia (4:5) fica depois das ações; o conteúdo do diálogo rola até ela. */
+.convite-imagem {
+    display: block;
+    width: auto;
+    max-width: 100%;
+    height: auto;
+    max-height: 60vh;
+    border-radius: var(--am-radius-sm);
+}
+
+.convite-rotulo {
+    margin: 0 0 calc(-1 * var(--am-space-1));
+    color: var(--am-color-text);
+    font-size: var(--am-font-size-sm);
+    font-weight: 700;
+}
+
+/* Prévia da mensagem: rola dentro da caixa, sem empurrar os botões para fora da tela. */
+.convite-mensagem {
+    max-height: 9rem;
+    margin: 0;
+    padding: var(--am-space-2) var(--am-space-3);
+    overflow-y: auto;
+    border: 1px solid var(--am-color-border);
+    border-radius: var(--am-radius-sm);
+    background: rgba(2, 12, 27, 0.55);
+    color: var(--am-color-text);
+    font-size: var(--am-font-size-sm);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    user-select: text;
+}
+
+.convite-dica {
+    display: flex;
+    gap: var(--am-space-2);
+    margin: 0;
+    padding: var(--am-space-2) var(--am-space-3);
+    border: 1px solid rgba(234, 179, 8, 0.35);
+    border-radius: var(--am-radius-sm);
+    background: rgba(234, 179, 8, 0.14);
+    color: #fde68a;
+    font-size: var(--am-font-size-sm);
+}
+
+.convite-dica i { margin-top: 0.2em; }
+.convite-dica[hidden] { display: none; }
+
+.convite-status {
+    margin: 0;
+    color: #86efac;
+    font-size: var(--am-font-size-sm);
+    font-weight: 600;
+}
+
+.convite-status[hidden] { display: none; }
+
+.convite-acoes {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--am-space-2);
+    width: 100%;
+}
+
+.convite-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--am-space-2);
+    min-height: var(--am-touch-target);
+    padding: 0 var(--am-space-4);
+    border: 1px solid var(--am-color-border);
+    border-radius: var(--am-radius-sm);
+    background: rgba(255, 255, 255, 0.07);
+    color: var(--am-color-text);
+    font: inherit;
+    font-weight: 800;
+    text-decoration: none;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background-color .15s ease;
+}
+
+.convite-btn[hidden] { display: none; }
+.convite-btn:hover { background: rgba(255, 255, 255, 0.12); color: var(--am-color-text); }
+
+.convite-btn:focus-visible {
+    outline: 3px solid #65d7ff;
+    outline-offset: 2px;
+}
+
+.convite-btn--principal {
+    border-color: var(--am-color-accent);
+    background: var(--am-color-accent);
+    color: #fff;
+}
+
+.convite-btn--principal:hover { background: #38bdf8; color: #fff; }
+
+.convite-btn--whatsapp {
+    border-color: #25d366;
+    background: #25d366;
+    color: #052e16;
+}
+
+.convite-btn--whatsapp:hover { background: #86efac; color: #052e16; }
+
+@media (prefers-reduced-motion: reduce) {
+    .convite-btn { transition: none; }
+}
+
+@media (min-width: 576px) {
+    .convite-acoes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

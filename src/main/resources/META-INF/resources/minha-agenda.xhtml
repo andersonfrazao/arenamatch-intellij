@@ -11,6 +11,7 @@
 
     <ui:define name="conteudo">
         <h:outputStylesheet library="css" name="agenda.css"/>
+        <h:outputStylesheet library="css" name="convite.css"/>
 
         <!-- As mensagens das ações vão para o growl global (globalForm:msgs).
              Várias ações também atualizam painelNotificacoesGlobais, que envolve esta
@@ -224,6 +225,10 @@
                                 <span class="flyer-time"><h:outputText value="#{evento.dataHora}"><f:convertDateTime pattern="HH:mm" type="localDateTime"/></h:outputText></span>
                                 <span class="flyer-field-name"><h:outputText value="#{evento.nomeCampo}"/></span>
                                 <span class="flyer-address"><h:outputText value="#{evento.endereco}"/></span>
+                                <!-- ARENA-101: o flyer do convite mostra o placar do jogo já realizado. -->
+                                <span class="flyer-situacao">#{evento.situacaoRegistroManual}</span>
+                                <span class="flyer-score-home">#{evento.golsMandante}</span>
+                                <span class="flyer-score-away">#{evento.golsVisitante}</span>
                             </div>
 
                             <div class="agenda-evento-chips">
@@ -353,6 +358,16 @@
                                                          pt:data-flyer-logo="#{resource['images:logo-arena-match.png']}&amp;v=20260821-2"
                                                          styleClass="ui-button-outlined agenda-btn-flyer"/>
                                     </ui:fragment>
+                                    <!-- ARENA-101: o adversário externo ainda não está no Arena Match; o convite vale para todos os planos. -->
+                                    <p:commandButton type="button" value="Convidar adversário" icon="fas fa-user-plus"
+                                                     onclick="ArenaMatchConvite.abrir(this); return false;"
+                                                     pt:aria-label="Convidar #{evento.posicaoMeuTime eq 'Mandante' ? evento.nomeTimeVisitante : evento.nomeTimeMandante} para o Arena Match"
+                                                     pt:data-convite-adversario="#{evento.posicaoMeuTime eq 'Mandante' ? evento.nomeTimeVisitante : evento.nomeTimeMandante}"
+                                                     pt:data-convite-meu-time="#{evento.posicaoMeuTime eq 'Mandante' ? evento.nomeTimeMandante : evento.nomeTimeVisitante}"
+                                                     pt:data-flyer-background="#{resource['images:flyer-login-bg.jpg']}&amp;v=20260821-2"
+                                                     pt:data-flyer-logo="#{resource['images:logo-arena-match.png']}&amp;v=20260821-2"
+                                                     pt:data-flyer-badge="#{resource['images:google-play-badge-pt-br.png']}"
+                                                     styleClass="ui-button-outlined agenda-btn-convite"/>
                                     <p:commandButton value="Cancelar jogo" icon="fas fa-ban"
                                                      action="#{minhaAgendaBean.prepararCancelamentoManual(evento)}" process="@this"
                                                      update=":formAgenda:painelDetalhes"
@@ -679,7 +694,7 @@
                     <img id="flyerPreviewImage" class="agenda-flyer-imagem" alt="Prévia do flyer do jogo"/>
                 </div>
                 <f:facet name="footer">
-                    <button type="button" class="agenda-flyer-btn agenda-flyer-btn--baixar" onclick="ArenaMatchFlyer.baixar();">
+                    <button type="button" id="flyerDownloadButton" class="agenda-flyer-btn agenda-flyer-btn--baixar" onclick="ArenaMatchFlyer.baixar();">
                         <i class="fas fa-download" aria-hidden="true"></i> Baixar imagem
                     </button>
                     <button type="button" id="flyerShareButton" class="agenda-flyer-btn agenda-flyer-btn--compartilhar" hidden="hidden" onclick="ArenaMatchFlyer.compartilhar();">
@@ -690,9 +705,12 @@
                     </button>
                 </f:facet>
             </p:dialog>
+
+            <ui:include src="/WEB-INF/template/convite-dialog.xhtml"/>
         </h:form>
 
-        <script src="#{request.contextPath}/js/flyer.js?v=93"></script>
+        <script src="#{request.contextPath}/js/flyer.js?v=101.2"></script>
+        <script src="#{request.contextPath}/js/convite.js?v=101.2"></script>
         <script src="#{request.contextPath}/js/agenda.js?v=93"></script>
     </ui:define>
 </ui:composition>
