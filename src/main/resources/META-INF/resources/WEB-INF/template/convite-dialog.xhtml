@@ -1,0 +1,41 @@
+<ui:composition xmlns="http://www.w3.org/1999/xhtml"
+                xmlns:ui="jakarta.faces.facelets"
+                xmlns:p="http://primefaces.org/ui">
+    <!-- ARENA-101: diálogo do convite ao adversário (usado na Minha Agenda e no Meu Scout).
+         Preenchido por js/convite.js; precisa de js/flyer.js e css/convite.css na página.
+         As ações vêm primeiro, para aparecerem sem rolar no celular; a prévia fica abaixo. -->
+    <p:dialog header="Convidar adversário" widgetVar="conviteDialog" modal="true" responsive="true"
+              fitViewport="true" width="520" closable="true" resizable="false" draggable="false"
+              styleClass="convite-dialog" onHide="ArenaMatchConvite.aoFechar();">
+        <p id="conviteIntro" class="convite-intro"></p>
+        <div class="convite-acoes">
+            <button type="button" id="conviteCompartilhar" class="convite-btn convite-btn--principal" hidden="hidden"
+                    onclick="ArenaMatchConvite.compartilhar();">
+                <i class="fas fa-share-alt" aria-hidden="true"></i> <span id="conviteCompartilharTexto">Compartilhar convite</span>
+            </button>
+            <!-- O link do WhatsApp (wa.me) só leva texto; a imagem vai pelo compartilhamento do aparelho. -->
+            <a id="conviteWhatsapp" class="convite-btn convite-btn--whatsapp" href="https://wa.me/" target="_blank" rel="noopener">
+                <i class="fab fa-whatsapp" aria-hidden="true"></i> <span id="conviteWhatsappTexto">Enviar no WhatsApp</span>
+            </a>
+            <button type="button" id="conviteCopiar" class="convite-btn" onclick="ArenaMatchConvite.copiar();">
+                <i class="fas fa-copy" aria-hidden="true"></i> <span id="conviteCopiarTexto">Copiar mensagem</span>
+            </button>
+            <button type="button" id="conviteBaixar" class="convite-btn" hidden="hidden" onclick="ArenaMatchConvite.baixar();">
+                <i class="fas fa-download" aria-hidden="true"></i> Baixar imagem
+            </button>
+        </div>
+        <p id="conviteDica" class="convite-dica" hidden="hidden">
+            <i class="fas fa-circle-info" aria-hidden="true"></i>
+            Neste aparelho a imagem não vai junto com a mensagem. Toque em Baixar imagem e anexe na conversa do WhatsApp.
+        </p>
+        <p id="conviteStatus" class="convite-status" role="status" aria-live="polite" hidden="hidden"></p>
+        <p class="convite-rotulo">Mensagem</p>
+        <p id="conviteMensagem" class="convite-mensagem"></p>
+        <div id="convitePrevia" class="convite-bloco" hidden="hidden">
+            <p class="convite-rotulo">Imagem</p>
+            <div class="convite-previa">
+                <img id="conviteImagem" class="convite-imagem" alt=""/>
+            </div>
+        </div>
+    </p:dialog>
+</ui:composition>

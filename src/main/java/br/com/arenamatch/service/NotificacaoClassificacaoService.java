@@ -13,7 +13,9 @@ public class NotificacaoClassificacaoService {
             "JOGO",
             "CANCELAMENTO_JOGO",
             "PLACAR",
-            "PLACAR_PENDENTE"
+            "PLACAR_PENDENTE",
+            "VINCULO",
+            "VINCULO_REVISAO"
     );
 
     public ResumoNotificacoesDTO calcularResumo(List<NotificacaoDTO> notificacoes) {

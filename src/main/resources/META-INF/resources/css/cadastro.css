@@ -661,6 +661,21 @@
     color: #fca5a5;
 }
 
+/* ARENA-73: código do convite, logo antes dos termos. */
+.cad-convite {
+    margin-top: var(--am-space-5);
+}
+
+.cad-convite .ui-inputfield::placeholder {
+    text-transform: none;
+    letter-spacing: normal;
+}
+
+.cad-convite .ui-inputfield {
+    text-transform: uppercase;
+    letter-spacing: .08em;
+}
+
 /* --- Termos e finalização --- */
 .cad-termos {
     display: flex;

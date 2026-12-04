@@ -288,6 +288,13 @@
                                             </div>
                                         </h:panelGroup>
 
+                                        <!-- ARENA-73: pedido de vínculo e jogos vinculados para revisar -->
+                                        <h:panelGroup rendered="#{notif.tipo eq 'VINCULO' or notif.tipo eq 'VINCULO_REVISAO'}">
+                                            <div class="am-notif-title">
+                                                <i class="fas fa-link am-notif-icon-jogo" aria-hidden="true"></i> #{notif.titulo}
+                                            </div>
+                                        </h:panelGroup>
+
                                         <div class="am-notif-text">#{notif.subtitulo}</div>
 
                                         <h:panelGroup rendered="#{notif.tipo eq 'JOGO' and not notif.enviadoPorMim and not empty notif.endereco}" layout="block">
@@ -413,6 +420,11 @@
                                                       styleClass="ui-button-secondary rounded-btn ui-button-sm shadow-2">
                                                 <f:param name="p" value="#{notif.idReferencia}" />
                                             </p:button>
+                                        </h:panelGroup>
+
+                                        <h:panelGroup rendered="#{notif.tipo eq 'VINCULO' or notif.tipo eq 'VINCULO_REVISAO'}" styleClass="am-notif-actions">
+                                            <p:button value="Abrir vínculos" outcome="/vinculos.xhtml" icon="fas fa-link"
+                                                      styleClass="ui-button-warning ui-button-outlined ui-button-sm"/>
                                         </h:panelGroup>
 
                                     </div>

@@ -1,13 +1,20 @@
 package br.com.arenamatch.jsf.beans;
 
 import java.io.Serializable;
+import java.math.BigDecimal;
+import java.text.NumberFormat;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
 import br.com.arenamatch.jsf.client.AgendaClient;
 import br.com.arenamatch.jsf.client.TimeClient;
 import br.com.arenamatch.dto.JogoRealizadoDTO;
+import br.com.arenamatch.dto.ScoutDTO;
 import br.com.arenamatch.dto.TimeDTO;
+import br.com.arenamatch.enums.OrigemPartida;
+import br.com.arenamatch.enums.OrigemScout;
+import br.com.arenamatch.enums.PeriodoScout;
 import jakarta.annotation.PostConstruct;
 import jakarta.faces.view.ViewScoped;
 import jakarta.inject.Inject;
@@ -17,6 +24,7 @@ import lombok.Getter;
 @Named
 @ViewScoped
 public class RankingBean implements Serializable {
+    private static final Locale LOCALE_BR = Locale.of("pt", "BR");
     @Getter @lombok.Setter private br.com.arenamatch.enums.Modalidade modalidade = br.com.arenamatch.enums.Modalidade.FUTEBOL_CAMPO;
 
     public br.com.arenamatch.enums.Modalidade[] getModalidades() { return br.com.arenamatch.enums.Modalidade.values(); }
@@ -33,7 +41,10 @@ public class RankingBean implements Serializable {
     @Inject private SessaoBean sessaoBean;
     @Inject private AgendaClient agendaClient;
     @Getter private List<TimeDTO> ranking;
-    @Getter private TimeDTO scout;
+    @Getter private ScoutDTO scout;
+    // ARENA-72: aba do Meu Scout (Geral = tudo somado; Arena Match; Partidas externas) e período.
+    @Getter private OrigemScout origem = OrigemScout.TOTAL;
+    @Getter @lombok.Setter private PeriodoScout periodo = PeriodoScout.TODO_PERIODO;
     @Getter private List<JogoRealizadoDTO> jogosRealizados = new ArrayList<>();
     @Getter private boolean temMaisJogos;
     private int paginaJogos;
@@ -96,8 +107,86 @@ public class RankingBean implements Serializable {
         return "scout".equals(abaAtiva);
     }
 
-    public List<TimeDTO> getScoutTabela() {
-        return scout == null ? List.of() : List.of(scout);
+    public PeriodoScout[] getPeriodos() { return PeriodoScout.values(); }
+
+    /** Aba "Geral": todos os jogos, Arena Match e partidas externas somados. */
+    public void exibirScoutGeral() {
+        trocarOrigem(OrigemScout.TOTAL);
+    }
+
+    /** Aba "Arena Match": partidas combinadas pelo app, as mesmas do ranking. */
+    public void exibirScoutMatch() {
+        trocarOrigem(OrigemScout.MATCH);
+    }
+
+    /** Aba "Partidas externas": jogos registrados pelo próprio time. */
+    public void exibirScoutExternas() {
+        trocarOrigem(OrigemScout.MANUAL);
+    }
+
+    public boolean isScoutGeral() {
+        return origem == OrigemScout.TOTAL;
+    }
+
+    public boolean isScoutMatch() {
+        return origem == OrigemScout.MATCH;
+    }
+
+    public boolean isScoutExternas() {
+        return origem == OrigemScout.MANUAL;
+    }
+
+    /** Partida externa (registrada pelo time): mostra mando, local e taxa gravados no registro. */
+    public boolean isExterna(JogoRealizadoDTO jogo) {
+        return jogo != null && jogo.getOrigem() == OrigemPartida.MANUAL;
+    }
+
+    private void trocarOrigem(OrigemScout novaOrigem) {
+        if (origem == novaOrigem && scout != null) return;
+        origem = novaOrigem;
+        alterarFiltrosScout();
+    }
+
+    /** Período mudou (ou a aba): recarrega os números e a lista de jogos. */
+    public void alterarFiltrosScout() {
+        erroCarga = false;
+        if (sessaoBean.isAcessoCompleto() && sessaoBean.isPossuiTime()) {
+            carregarScout();
+        }
+    }
+
+    /** Mesmos rótulos do cartão do jogo registrado na agenda. */
+    /** "(Mandante)" ou "(Visitante)" depois do nome do adversário, no cartão da partida externa. */
+    public String mandoDoJogo(JogoRealizadoDTO jogo) {
+        return jogo == null || jogo.getMando() == null ? "" : "(" + jogo.getMando().getDescricao() + ")";
+    }
+
+    public String campoDoJogo(JogoRealizadoDTO jogo) {
+        String campo = jogo == null || jogo.getNomeCampo() == null ? "" : jogo.getNomeCampo().trim();
+        return campo.isEmpty() ? "Não informado" : campo;
+    }
+
+    /** Taxas da aba: "+R$ 730,00" (recebeu como mandante), "-R$ 550,00" (pagou como visitante) ou "R$ 0,00". */
+    public String getTaxasTexto() {
+        BigDecimal saldo = saldoTaxas();
+        String valor = NumberFormat.getCurrencyInstance(LOCALE_BR).format(saldo.abs()).replace(' ', ' ');
+        return switch (saldo.signum()) {
+            case 1 -> "+" + valor;
+            case -1 -> "-" + valor;
+            default -> valor;
+        };
+    }
+
+    public String getTaxasCss() {
+        return switch (saldoTaxas().signum()) {
+            case 1 -> "dsp-metrica--receita";
+            case -1 -> "dsp-metrica--despesa";
+            default -> "";
+        };
+    }
+
+    private BigDecimal saldoTaxas() {
+        return scout == null || scout.getSaldoTaxas() == null ? BigDecimal.ZERO : scout.getSaldoTaxas();
     }
 
     private void carregarScout() {
@@ -105,7 +194,7 @@ public class RankingBean implements Serializable {
         this.jogosRealizados = new ArrayList<>();
         this.temMaisJogos = false;
         try {
-            this.scout = timeClient.buscarMeuScout(modalidade);
+            this.scout = timeClient.buscarMeuScout(modalidade, origem, periodo);
         } catch (Exception e) {
             this.scout = null;
             erroCarga = true;
@@ -128,7 +217,7 @@ public class RankingBean implements Serializable {
 
     private boolean carregarPaginaDeJogos() {
         try {
-            var resultado = timeClient.buscarJogosRealizadosDoScout(paginaJogos, modalidade);
+            var resultado = timeClient.buscarJogosRealizadosDoScout(paginaJogos, modalidade, origem, periodo);
             this.jogosRealizados.addAll(resultado.getJogos());
             this.temMaisJogos = resultado.isTemMais();
             return true;

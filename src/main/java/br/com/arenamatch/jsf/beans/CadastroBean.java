@@ -69,6 +69,12 @@ public class CadastroBean implements Serializable {
         } else {
             this.dto = new CadastroDTO();
             this.agenda = new ArrayList<>();
+            // ARENA-73: o link do convite traz o código (?convite=...); a pessoa também pode digitá-lo.
+            String convite = FacesContext.getCurrentInstance().getExternalContext()
+                    .getRequestParameterMap().get("convite");
+            if (convite != null && !convite.isBlank()) {
+                this.dto.setCodigoConvite(convite.strip().length() > 20 ? convite.strip().substring(0, 20) : convite.strip());
+            }
         }
     }
 

@@ -25,6 +25,7 @@ public class CadastroService {
     private final CadastroAgendaService cadastroAgendaService;
     private final CadastroMapper cadastroMapper;
     private final EmailService emailService;
+    private final VinculoAdversarioService vinculoAdversarioService;
 
     @Value("${arenamatch.validation.email-activation-enabled:true}")
     private boolean emailActivationEnabled;
@@ -38,7 +39,9 @@ public class CadastroService {
             TimeCadastroService timeCadastroService,
             CadastroAgendaService cadastroAgendaService,
             CadastroMapper cadastroMapper,
-            EmailService emailService) {
+            EmailService emailService,
+            VinculoAdversarioService vinculoAdversarioService) {
+        this.vinculoAdversarioService = vinculoAdversarioService;
         this.usuarioRepository = usuarioRepository;
         this.timeRepository = timeRepository;
         this.partidaRepository = partidaRepository;
@@ -58,6 +61,8 @@ public class CadastroService {
             Usuario usuario = usuarioCadastroService.criarUsuario(dto);
             Time time = timeCadastroService.criarTime(dto, usuario);
             cadastroAgendaService.salvarAgenda(time, dto.getDisponibilidades());
+            // ARENA-73: cadastro pelo convite de um adversário vira um pedido de vínculo para o time aceitar.
+            vinculoAdversarioService.registrarConviteDoCadastro(dto.getCodigoConvite(), time, usuario);
 
             if (emailActivationEnabled) {
                 emailService.enviarCodigoAtivacao(usuario.getEmail(), usuario.getCodigoAtivacaoEmail());
