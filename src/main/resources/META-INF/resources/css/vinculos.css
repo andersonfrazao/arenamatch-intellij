@@ -1,0 +1,303 @@
+/* ARENA-73: tela de vínculos do adversário externo (vinculos.xhtml). Prefixo vinculo-.
+   Mobile first: o padrão é o celular; telas maiores só ganham espaço e ações lado a lado. */
+
+.vinculo-conteudo {
+    --am-stack-gap: var(--am-space-4);
+    max-width: 880px;
+}
+
+.vinculo-intro {
+    align-items: flex-start;
+}
+
+.vinculo-erro {
+    --am-stack-gap: var(--am-space-3);
+}
+
+.vinculo-secao {
+    --am-card-padding: var(--am-space-4);
+}
+
+.vinculo-secao--destaque {
+    border-color: var(--am-color-warning-border);
+}
+
+.vinculo-titulo {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--am-space-2);
+    margin: 0 0 var(--am-space-2);
+    color: var(--am-color-text-strong);
+    font-size: var(--am-font-size-lg);
+    font-weight: 800;
+    line-height: var(--am-line-height-tight);
+}
+
+.vinculo-titulo > i {
+    color: var(--am-color-accent-soft);
+}
+
+.vinculo-contador {
+    font-weight: 900;
+    text-transform: uppercase;
+}
+
+.vinculo-ajuda {
+    margin: 0 0 var(--am-space-3);
+    color: var(--am-color-text-muted);
+    font-size: var(--am-font-size-sm);
+    line-height: var(--am-line-height);
+}
+
+/* --- Listas --- */
+.vinculo-lista {
+    display: flex;
+    flex-direction: column;
+    gap: var(--am-space-3);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.vinculo-lista:empty {
+    display: none;
+}
+
+.vinculo-lista--compacta {
+    gap: var(--am-space-2);
+}
+
+.vinculo-item {
+    display: flex;
+    flex-direction: column;
+    gap: var(--am-space-2);
+    min-width: 0;
+    padding: var(--am-space-3);
+    border: 1px solid var(--am-color-border);
+    border-radius: var(--am-radius-md);
+    background: var(--am-color-surface-sunken);
+}
+
+.vinculo-time,
+.vinculo-adversario-topo,
+.vinculo-jogo-topo {
+    display: flex;
+    align-items: center;
+    gap: var(--am-space-3);
+    min-width: 0;
+}
+
+.vinculo-adversario-topo,
+.vinculo-jogo-topo {
+    flex-wrap: wrap;
+    justify-content: space-between;
+}
+
+.vinculo-texto {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.vinculo-nome {
+    color: var(--am-color-text-strong);
+    font-weight: 700;
+    overflow-wrap: anywhere;
+}
+
+.vinculo-meta {
+    color: var(--am-color-text-muted);
+    font-size: var(--am-font-size-xs);
+    line-height: var(--am-line-height);
+    overflow-wrap: anywhere;
+}
+
+.vinculo-descricao {
+    margin: 0;
+    color: var(--am-color-text);
+    font-size: var(--am-font-size-sm);
+    line-height: var(--am-line-height);
+    overflow-wrap: anywhere;
+}
+
+.vinculo-placar {
+    color: var(--am-color-text-strong);
+    font-size: var(--am-font-size-md);
+    font-weight: 800;
+    overflow-wrap: anywhere;
+}
+
+.vinculo-motivo {
+    padding: var(--am-space-2) var(--am-space-3);
+    border-left: 3px solid var(--am-color-danger-border);
+    border-radius: var(--am-radius-sm);
+    background: var(--am-color-surface-hover);
+    color: var(--am-color-text);
+    font-size: var(--am-font-size-sm);
+    overflow-wrap: anywhere;
+}
+
+.vinculo-acoes {
+    margin-top: var(--am-space-1);
+}
+
+.vinculo-escudo {
+    display: inline-grid;
+    flex-shrink: 0;
+    place-items: center;
+    width: 2.5rem;
+    height: 2.5rem;
+    overflow: hidden;
+    border: 1px solid var(--am-color-border-strong);
+    border-radius: 50%;
+    background: var(--am-color-surface-strong);
+    color: var(--am-color-accent-soft);
+}
+
+.vinculo-escudo img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.vinculo-codigo-valor {
+    color: var(--am-color-accent-soft);
+    font-family: Consolas, 'Courier New', monospace;
+    letter-spacing: 0.08em;
+}
+
+/* --- Código do convite --- */
+.vinculo-codigo {
+    display: flex;
+    flex-direction: column;
+    gap: var(--am-space-2);
+}
+
+.vinculo-codigo .ui-inputfield::placeholder {
+    text-transform: none;
+    letter-spacing: normal;
+}
+
+.vinculo-codigo .ui-inputfield {
+    width: 100%;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+}
+
+/* --- Diálogos --- */
+.vinculo-dialogo-corpo {
+    --am-stack-gap: var(--am-space-3);
+}
+
+.vinculo-busca {
+    display: flex;
+    flex-direction: column;
+    gap: var(--am-space-2);
+}
+
+.vinculo-busca .ui-inputfield {
+    width: 100%;
+}
+
+.vinculo-opcao-time {
+    display: flex;
+    align-items: center;
+    gap: var(--am-space-3);
+    min-height: var(--am-touch-target);
+    padding: var(--am-space-2) var(--am-space-3);
+    border: 1px solid var(--am-color-border);
+    border-radius: var(--am-radius-md);
+    background: var(--am-color-surface-sunken);
+    color: var(--am-color-text);
+    text-decoration: none;
+    transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.vinculo-opcao-time:hover,
+.vinculo-opcao-time:focus-visible {
+    border-color: var(--am-color-accent-border);
+    background: var(--am-color-accent-bg);
+}
+
+.vinculo-opcao-time .vinculo-texto {
+    flex: 1 1 auto;
+}
+
+.vinculo-seta {
+    color: var(--am-color-text-subtle);
+}
+
+.vinculo-escolhido {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--am-space-1) var(--am-space-3);
+    padding: var(--am-space-3);
+    border: 1px solid var(--am-color-accent-border);
+    border-radius: var(--am-radius-md);
+    background: var(--am-color-accent-bg);
+}
+
+.vinculo-escolhido .vinculo-meta {
+    flex-basis: 100%;
+}
+
+.vinculo-link {
+    color: var(--am-color-accent-soft);
+    font-weight: 700;
+}
+
+.vinculo-nomes .ui-selectmanycheckbox,
+.vinculo-nomes table {
+    width: 100%;
+}
+
+.vinculo-nomes td {
+    padding: var(--am-space-1) 0;
+}
+
+.vinculo-nomes label {
+    overflow-wrap: anywhere;
+}
+
+.vinculo-opcional {
+    color: var(--am-color-text-subtle);
+    font-weight: 400;
+}
+
+/* Rótulos dos diálogos e textos longos em uma coluna também na horizontal do celular. */
+.vinculo-dialogo .ui-dialog-content {
+    overflow-x: hidden;
+}
+
+@media (min-width: 576px) {
+    .vinculo-codigo,
+    .vinculo-busca {
+        flex-direction: row;
+        align-items: center;
+    }
+
+    .vinculo-codigo .ui-inputfield,
+    .vinculo-busca .ui-inputfield {
+        flex: 1 1 auto;
+        width: auto;
+        min-width: 0;
+    }
+}
+
+@media (min-width: 768px) {
+    .vinculo-secao {
+        --am-card-padding: var(--am-space-6);
+    }
+
+    .vinculo-item {
+        padding: var(--am-space-4);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .vinculo-opcao-time {
+        transition: none;
+    }
+}

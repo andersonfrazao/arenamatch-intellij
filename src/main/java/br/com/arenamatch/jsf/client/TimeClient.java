@@ -2,7 +2,10 @@ package br.com.arenamatch.jsf.client;
 
 import br.com.arenamatch.dto.PaginaJogosRealizadosDTO;
 import br.com.arenamatch.dto.AdversarioDetalhesDTO;
+import br.com.arenamatch.dto.ScoutDTO;
 import br.com.arenamatch.dto.TimeDTO;
+import br.com.arenamatch.enums.OrigemScout;
+import br.com.arenamatch.enums.PeriodoScout;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
@@ -25,19 +28,26 @@ public class TimeClient {
         return times != null ? Arrays.asList(times) : new ArrayList<>();
     }
 
-    public TimeDTO buscarMeuScout(br.com.arenamatch.enums.Modalidade modalidade) {
+    public ScoutDTO buscarMeuScout(br.com.arenamatch.enums.Modalidade modalidade, OrigemScout origem, PeriodoScout periodo) {
         return restClient.get()
-                .uri(b -> b.path("/api/times/scout").queryParam("modalidade", modalidade).build())
+                .uri(b -> b.path("/api/times/scout")
+                        .queryParam("modalidade", modalidade)
+                        .queryParam("origem", origem)
+                        .queryParam("periodo", periodo)
+                        .build())
                 .retrieve()
-                .body(TimeDTO.class);
+                .body(ScoutDTO.class);
     }
 
-    public PaginaJogosRealizadosDTO buscarJogosRealizadosDoScout(int pagina, br.com.arenamatch.enums.Modalidade modalidade) {
+    public PaginaJogosRealizadosDTO buscarJogosRealizadosDoScout(int pagina, br.com.arenamatch.enums.Modalidade modalidade,
+            OrigemScout origem, PeriodoScout periodo) {
         PaginaJogosRealizadosDTO resultado = restClient.get()
                 .uri(uriBuilder -> uriBuilder
                         .path("/api/times/scout/jogos")
                         .queryParam("pagina", pagina)
                         .queryParam("modalidade", modalidade)
+                        .queryParam("origem", origem)
+                        .queryParam("periodo", periodo)
                         .build())
                 .retrieve()
                 .body(PaginaJogosRealizadosDTO.class);

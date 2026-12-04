@@ -34,6 +34,7 @@ class CadastroServiceTest {
     @Mock private CadastroAgendaService cadastroAgendaService;
     @Mock private CadastroMapper cadastroMapper;
     @Mock private EmailService emailService;
+    @Mock private VinculoAdversarioService vinculoAdversarioService;
 
     @InjectMocks
     private CadastroService cadastroService;

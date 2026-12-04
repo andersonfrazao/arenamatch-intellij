@@ -38,6 +38,9 @@ public class NotificacaoService {
     @Autowired
     private HorarioJogoService horarioJogoService;
 
+    @Autowired
+    private VinculoAdversarioService vinculoAdversarioService;
+
     // INJEÇÃO DO WEBSOCKET (O "Carteiro" do Spring)
     @Autowired
     private SimpMessagingTemplate messagingTemplate;
@@ -62,6 +65,9 @@ public class NotificacaoService {
 
         // 5. Alertas virtuais de jogos realizados sem placar informado
         listaConsolidada.addAll(buscarPlacaresPendentesVirtuais(idTime));
+
+        // 6. ARENA-73: pedidos de vínculo recebidos e jogos vinculados aguardando revisão
+        listaConsolidada.addAll(vinculoAdversarioService.avisos(idTime));
 
         // Ordena a lista consolidada para mostrar os mais recentes primeiro (Ordem Decrescente)
         listaConsolidada.sort((n1, n2) -> {

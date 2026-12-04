@@ -8,6 +8,7 @@
     const WHITE = "#f8fafc";
     const NAVY = "#020b18";
     const MUTED = "#a9c0d4";
+    const SITE_LABEL = "arenamatch.app.br";
     const DISPLAY_FONT = "Impact, Haettenschweiler, 'Arial Narrow Bold', Arial, sans-serif";
     const BODY_FONT = "Arial, sans-serif";
     let flyerBlob = null;
@@ -446,7 +447,7 @@
         ctx.restore();
     }
 
-    function drawStatusPill(ctx) {
+    function drawStatusPill(ctx, label) {
         ctx.save();
         roundedRect(ctx, 742, 42, 278, 52, 26);
         ctx.fillStyle = "rgba(14, 165, 233, 0.14)";
@@ -465,9 +466,66 @@
         ctx.fillStyle = WHITE;
         ctx.textAlign = "left";
         ctx.textBaseline = "middle";
-        ctx.fillText("PARTIDA CONFIRMADA", 791, 69);
+        ctx.fillText(label, 791, 69);
         ctx.restore();
     }
+
+    // ARENA-101: jogo já realizado mostra o placar no lugar do "VS".
+    function drawScore(ctx, centerX, centerY, home, away) {
+        ctx.save();
+        ctx.translate(centerX, centerY);
+        ctx.rotate(-0.06);
+        ctx.fillStyle = "rgba(34, 211, 238, 0.28)";
+        ctx.fillRect(-112, -62, 224, 124);
+        ctx.fillStyle = NAVY;
+        ctx.fillRect(-104, -55, 208, 110);
+        ctx.rotate(0.06);
+        ctx.shadowColor = CYAN;
+        ctx.shadowBlur = 24;
+        ctx.fillStyle = WHITE;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.font = "900 76px " + DISPLAY_FONT;
+        ctx.fillText(home, -58, 4);
+        ctx.fillText(away, 58, 4);
+        ctx.fillStyle = CYAN;
+        ctx.font = "900 40px " + DISPLAY_FONT;
+        ctx.fillText("X", 0, 4);
+        ctx.restore();
+    }
+
+    // ARENA-101: rodapé do convite, com o selo da Play Store e o endereço do site.
+    function drawInviteFooter(ctx, badge) {
+        ctx.save();
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillStyle = CYAN;
+        ctx.font = "800 19px " + BODY_FONT;
+        drawSpacedText(ctx, "VAMOS MARCAR O PRÓXIMO PELO ARENA MATCH", WIDTH / 2, 1160, 3);
+        ctx.fillStyle = "rgba(248, 250, 252, 0.24)";
+        ctx.fillRect(170, 1192, 740, 1);
+
+        const badgeHeight = 92;
+        const badgeWidth = badge ? badgeHeight * (badge.width / badge.height) : 0;
+        const gap = badge ? 44 : 0;
+        ctx.font = "900 40px " + BODY_FONT;
+        const siteWidth = Math.max(ctx.measureText(SITE_LABEL).width, 200);
+        let x = (WIDTH - (badgeWidth + gap + siteWidth)) / 2;
+        const rowY = 1268;
+        if (badge) {
+            ctx.drawImage(badge, x, rowY - badgeHeight / 2, badgeWidth, badgeHeight);
+            x += badgeWidth + gap;
+        }
+        ctx.textAlign = "left";
+        ctx.fillStyle = MUTED;
+        ctx.font = "800 20px " + BODY_FONT;
+        ctx.fillText("OU ACESSE PELO NAVEGADOR", x, rowY - 24);
+        ctx.fillStyle = WHITE;
+        ctx.font = "900 40px " + BODY_FONT;
+        ctx.fillText(SITE_LABEL, x, rowY + 16);
+        ctx.restore();
+    }
+
 
     function safeFilename(value) {
         return String(value || "jogo")
@@ -495,123 +553,132 @@
         window.alert(message || "Não foi possível gerar o flyer. Tente novamente.");
     }
 
-    async function generate(button) {
-        if (!button || button.disabled) {
-            return;
-        }
-
-        const match = button.closest(".agenda-evento");
+    /**
+     * Desenha o flyer do jogo em que está o botão e devolve o arquivo PNG.
+     * modo "jogo": flyer da partida (Gerar flyer). modo "convite": mesmo flyer com o placar, quando houver,
+     * e o rodapé com a Play Store e o site (ARENA-101).
+     */
+    async function render(button, mode) {
+        const match = button.closest(".agenda-evento, .flyer-jogo");
         const data = match ? match.querySelector(".flyer-match-data") : null;
         if (!match || !data) {
-            showError("Os dados da partida não foram encontrados.");
-            return;
+            throw new Error("Os dados da partida não foram encontrados.");
         }
 
-        lastTrigger = button;
-        button.disabled = true;
-        button.classList.add("ui-state-disabled");
+        const invite = mode === "convite";
+        const homeName = text(data, ".flyer-home-name", "Mandante");
+        const awayName = text(data, ".flyer-away-name", "Visitante");
+        const weekday = text(data, ".flyer-weekday", "Data definida");
+        const date = text(data, ".flyer-date", "");
+        const time = text(data, ".flyer-time", "--:--");
+        const fieldName = text(data, ".flyer-field-name", "");
+        const address = text(data, ".flyer-address", "Local não informado");
+        const situation = text(data, ".flyer-situacao", "AGENDADO");
+        const scoreHome = text(data, ".flyer-score-home", "");
+        const scoreAway = text(data, ".flyer-score-away", "");
+        const played = invite && situation !== "AGENDADO";
+        const hasScore = played && scoreHome !== "" && scoreAway !== "";
+        const homeElement = match.querySelector("img.flyer-shield-home");
+        const awayElement = match.querySelector("img.flyer-shield-away");
 
-        try {
-            const homeName = text(data, ".flyer-home-name", "Mandante");
-            const awayName = text(data, ".flyer-away-name", "Visitante");
-            const weekday = text(data, ".flyer-weekday", "Data definida");
-            const date = text(data, ".flyer-date", "");
-            const time = text(data, ".flyer-time", "--:--");
-            const fieldName = text(data, ".flyer-field-name", "");
-            const address = text(data, ".flyer-address", "Local não informado");
-            const homeElement = match.querySelector("img.flyer-shield-home");
-            const awayElement = match.querySelector("img.flyer-shield-away");
+        const images = await Promise.all([
+            loadImage(button.dataset.flyerBackground),
+            loadImage(homeElement ? homeElement.src : null),
+            loadImage(awayElement ? awayElement.src : null),
+            loadImage(button.dataset.flyerLogo),
+            invite ? loadImage(button.dataset.flyerBadge) : Promise.resolve(null)
+        ]);
+        if (!images[0]) {
+            throw new Error("O fundo do flyer não pôde ser carregado.");
+        }
 
-            const images = await Promise.all([
-                loadImage(button.dataset.flyerBackground),
-                loadImage(homeElement ? homeElement.src : null),
-                loadImage(awayElement ? awayElement.src : null),
-                loadImage(button.dataset.flyerLogo)
-            ]);
-            if (!images[0]) {
-                throw new Error("O fundo do flyer não pôde ser carregado.");
-            }
+        const canvas = document.createElement("canvas");
+        canvas.width = WIDTH;
+        canvas.height = HEIGHT;
+        const ctx = canvas.getContext("2d");
+        drawBackground(ctx, images[0]);
+        drawBrandMark(ctx, images[3]);
+        drawStatusPill(ctx, played ? "JOGO REALIZADO" : "PARTIDA CONFIRMADA");
 
-            const canvas = document.createElement("canvas");
-            canvas.width = WIDTH;
-            canvas.height = HEIGHT;
-            const ctx = canvas.getContext("2d");
-            drawBackground(ctx, images[0]);
-            drawBrandMark(ctx, images[3]);
-            drawStatusPill(ctx);
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillStyle = CYAN;
+        ctx.font = "800 20px " + BODY_FONT;
+        drawSpacedText(ctx, played ? "AMISTOSO" : "PRÓXIMO CONFRONTO", WIDTH / 2, 145, 5);
+        ctx.fillStyle = WHITE;
+        ctx.font = "900 82px " + DISPLAY_FONT;
+        ctx.shadowColor = "rgba(14, 165, 233, 0.38)";
+        ctx.shadowBlur = 22;
+        ctx.fillText(played ? "FIM DE JOGO" : "DIA DE JOGO", WIDTH / 2, 213);
+        ctx.shadowBlur = 0;
 
-            ctx.textAlign = "center";
-            ctx.textBaseline = "middle";
-            ctx.fillStyle = CYAN;
-            ctx.font = "800 20px " + BODY_FONT;
-            drawSpacedText(ctx, "PRÓXIMO CONFRONTO", WIDTH / 2, 145, 5);
-            ctx.fillStyle = WHITE;
-            ctx.font = "900 82px " + DISPLAY_FONT;
-            ctx.shadowColor = "rgba(14, 165, 233, 0.38)";
-            ctx.shadowBlur = 22;
-            ctx.fillText("DIA DE JOGO", WIDTH / 2, 213);
-            ctx.shadowBlur = 0;
+        const titleLine = ctx.createLinearGradient(325, 0, 755, 0);
+        titleLine.addColorStop(0, "rgba(34, 211, 238, 0)");
+        titleLine.addColorStop(0.25, CYAN);
+        titleLine.addColorStop(0.75, NEON);
+        titleLine.addColorStop(1, "rgba(14, 165, 233, 0)");
+        ctx.fillStyle = titleLine;
+        ctx.fillRect(325, 263, 430, 5);
 
-            const titleLine = ctx.createLinearGradient(325, 0, 755, 0);
-            titleLine.addColorStop(0, "rgba(34, 211, 238, 0)");
-            titleLine.addColorStop(0.25, CYAN);
-            titleLine.addColorStop(0.75, NEON);
-            titleLine.addColorStop(1, "rgba(14, 165, 233, 0)");
-            ctx.fillStyle = titleLine;
-            ctx.fillRect(325, 263, 430, 5);
-
-            drawShieldImage(ctx, images[1], 275, 425, 236, "MANDANTE");
-            drawShieldImage(ctx, images[2], 805, 425, 236, "VISITANTE");
+        drawShieldImage(ctx, images[1], 275, 425, 236, "MANDANTE");
+        drawShieldImage(ctx, images[2], 805, 425, 236, "VISITANTE");
+        if (hasScore) {
+            drawScore(ctx, WIDTH / 2, 425, scoreHome, scoreAway);
+        } else {
             drawVersus(ctx, WIDTH / 2, 425);
+        }
 
-            drawCenteredLines(ctx, homeName, 275, 608, 400, 2, 42, 28, 44);
-            drawCenteredLines(ctx, awayName, 805, 608, 400, 2, 42, 28, 44);
+        drawCenteredLines(ctx, homeName, 275, 608, 400, 2, 42, 28, 44);
+        drawCenteredLines(ctx, awayName, 805, 608, 400, 2, 42, 28, 44);
 
-            panel(ctx, 70, 700, 940, 198);
-            drawCalendarIcon(ctx, 138, 780);
-            drawClockIcon(ctx, 625, 780);
+        panel(ctx, 70, 700, 940, 198);
+        drawCalendarIcon(ctx, 138, 780);
+        drawClockIcon(ctx, 625, 780);
 
-            ctx.textAlign = "left";
-            ctx.fillStyle = CYAN;
-            ctx.font = "800 20px " + BODY_FONT;
-            ctx.fillText("DATA DA PARTIDA", 190, 746);
-            ctx.fillText("HORÁRIO", 680, 746);
-            ctx.fillStyle = MUTED;
-            ctx.font = "800 25px " + BODY_FONT;
-            ctx.fillText(weekday.toUpperCase(), 190, 784);
+        ctx.textAlign = "left";
+        ctx.fillStyle = CYAN;
+        ctx.font = "800 20px " + BODY_FONT;
+        ctx.fillText("DATA DA PARTIDA", 190, 746);
+        ctx.fillText("HORÁRIO", 680, 746);
+        ctx.fillStyle = MUTED;
+        ctx.font = "800 25px " + BODY_FONT;
+        ctx.fillText(weekday.toUpperCase(), 190, 784);
+        ctx.fillStyle = WHITE;
+        ctx.font = "900 42px " + BODY_FONT;
+        ctx.fillText(date, 190, 835);
+        ctx.font = "900 68px " + DISPLAY_FONT;
+        ctx.fillText(time, 680, 812);
+
+        const divider = ctx.createLinearGradient(0, 725, 0, 870);
+        divider.addColorStop(0, "rgba(34, 211, 238, 0)");
+        divider.addColorStop(0.5, "rgba(34, 211, 238, 0.66)");
+        divider.addColorStop(1, "rgba(34, 211, 238, 0)");
+        ctx.fillStyle = divider;
+        ctx.fillRect(536, 722, 2, 152);
+
+        panel(ctx, 70, 930, 940, 184);
+        drawPinIcon(ctx, 137, 1020);
+        ctx.textAlign = "left";
+        ctx.fillStyle = CYAN;
+        ctx.font = "800 21px " + BODY_FONT;
+        ctx.fillText("LOCAL DO JOGO", 220, 974);
+        if (fieldName) {
             ctx.fillStyle = WHITE;
-            ctx.font = "900 42px " + BODY_FONT;
-            ctx.fillText(date, 190, 835);
-            ctx.font = "900 68px " + DISPLAY_FONT;
-            ctx.fillText(time, 680, 812);
+            ctx.font = "900 29px " + BODY_FONT;
+            ctx.fillText(fieldName, 220, 1015);
+            ctx.fillStyle = MUTED;
+            ctx.font = "700 23px " + BODY_FONT;
+            const addressLines = fitLines(ctx, address, 720, 2, 23, 19, BODY_FONT).lines;
+            addressLines.forEach(function (line, index) {
+                ctx.fillText(line, 220, 1053 + index * 31);
+            });
+        } else {
+            drawAddress(ctx, address);
+        }
 
-            const divider = ctx.createLinearGradient(0, 725, 0, 870);
-            divider.addColorStop(0, "rgba(34, 211, 238, 0)");
-            divider.addColorStop(0.5, "rgba(34, 211, 238, 0.66)");
-            divider.addColorStop(1, "rgba(34, 211, 238, 0)");
-            ctx.fillStyle = divider;
-            ctx.fillRect(536, 722, 2, 152);
-
-            panel(ctx, 70, 930, 940, 184);
-            drawPinIcon(ctx, 137, 1020);
-            ctx.textAlign = "left";
-            ctx.fillStyle = CYAN;
-            ctx.font = "800 21px " + BODY_FONT;
-            ctx.fillText("LOCAL DO JOGO", 220, 974);
-            if (fieldName) {
-                ctx.fillStyle = WHITE;
-                ctx.font = "900 29px " + BODY_FONT;
-                ctx.fillText(fieldName, 220, 1015);
-                ctx.fillStyle = MUTED;
-                ctx.font = "700 23px " + BODY_FONT;
-                const addressLines = fitLines(ctx, address, 720, 2, 23, 19, BODY_FONT).lines;
-                addressLines.forEach(function (line, index) {
-                    ctx.fillText(line, 220, 1053 + index * 31);
-                });
-            } else {
-                drawAddress(ctx, address);
-            }
-
+        if (invite) {
+            drawInviteFooter(ctx, images[4]);
+        } else {
             ctx.textAlign = "center";
             ctx.fillStyle = CYAN;
             ctx.font = "800 18px " + BODY_FONT;
@@ -624,14 +691,35 @@
                 const logoHeight = logoWidth * (images[3].height / images[3].width);
                 ctx.drawImage(images[3], (WIDTH - logoWidth) / 2, 1241, logoWidth, logoHeight);
             }
+        }
 
-            ctx.strokeStyle = "rgba(34, 211, 238, 0.40)";
-            ctx.lineWidth = 2;
-            ctx.strokeRect(18, 18, WIDTH - 36, HEIGHT - 36);
+        ctx.strokeStyle = "rgba(34, 211, 238, 0.40)";
+        ctx.lineWidth = 2;
+        ctx.strokeRect(18, 18, WIDTH - 36, HEIGHT - 36);
 
-            flyerBlob = await canvasToBlob(canvas);
-            const name = "arena-match-" + safeFilename(homeName) + "-x-" + safeFilename(awayName) + "-" + date.replace(/\D/g, "-") + ".png";
-            flyerFile = new File([flyerBlob], name, { type: "image/png" });
+        const blob = await canvasToBlob(canvas);
+        const name = "arena-match-" + (invite ? "convite-" : "") + safeFilename(homeName) + "-x-"
+            + safeFilename(awayName) + "-" + date.replace(/\D/g, "-") + ".png";
+        return {
+            blob: blob,
+            file: new File([blob], name, { type: "image/png" }),
+            alt: (invite ? "Convite: " : "Flyer de ") + homeName + " contra " + awayName
+        };
+    }
+
+    async function generate(button) {
+        if (!button || button.disabled) {
+            return;
+        }
+
+        lastTrigger = button;
+        button.disabled = true;
+        button.classList.add("ui-state-disabled");
+
+        try {
+            const result = await render(button, "jogo");
+            flyerBlob = result.blob;
+            flyerFile = result.file;
 
             if (previewUrl) {
                 URL.revokeObjectURL(previewUrl);
@@ -640,7 +728,7 @@
             const preview = document.getElementById("flyerPreviewImage");
             if (preview) {
                 preview.src = previewUrl;
-                preview.alt = "Flyer de " + homeName + " contra " + awayName;
+                preview.alt = result.alt;
             }
 
             // Compartilhar só aparece onde o navegador realmente compartilha arquivos
@@ -648,6 +736,11 @@
             const shareButton = document.getElementById("flyerShareButton");
             if (shareButton) {
                 shareButton.hidden = !canShareFile(flyerFile);
+            }
+            // No app, "blob:" não baixa: a imagem sai pelo Compartilhar (que também permite salvar).
+            const downloadButton = document.getElementById("flyerDownloadButton");
+            if (downloadButton) {
+                downloadButton.hidden = insideApp();
             }
             if (window.PF) {
                 window.PF("flyerDialog").show();
@@ -659,6 +752,7 @@
             button.classList.remove("ui-state-disabled");
         }
     }
+
 
     function download() {
         if (!flyerBlob || !flyerFile) {
@@ -673,7 +767,39 @@
         window.setTimeout(function () { URL.revokeObjectURL(link.href); }, 1000);
     }
 
+    /*
+     * Dentro do app Android (WebView), o navegador não compartilha arquivos nem baixa "blob:".
+     * O app registra o canal JavaScript "ArenaMatchApp", que recebe a imagem e abre o compartilhamento do Android.
+     * Sem o canal (navegador ou versão antiga do app), tudo segue como antes.
+     */
+    function insideApp() {
+        return !!window.ArenaMatchApp && typeof window.ArenaMatchApp.postMessage === "function";
+    }
+
+    function blobToBase64(blob) {
+        return new Promise(function (resolve, reject) {
+            const reader = new FileReader();
+            reader.onload = function () { resolve(String(reader.result).split(",")[1] || ""); };
+            reader.onerror = function () { reject(new Error("Não foi possível preparar a imagem.")); };
+            reader.readAsDataURL(blob);
+        });
+    }
+
+    async function shareInApp(file, message) {
+        const base64 = await blobToBase64(file);
+        window.ArenaMatchApp.postMessage(JSON.stringify({
+            acao: "compartilharImagem",
+            nome: file.name,
+            tipo: file.type || "image/png",
+            imagem: base64,
+            texto: message || ""
+        }));
+    }
+
     function canShareFile(file) {
+        if (file && insideApp()) {
+            return true;
+        }
         if (!file || typeof navigator.share !== "function") {
             return false;
         }
@@ -700,6 +826,14 @@
             showError("Este navegador não permite compartilhar a imagem. Use a opção Baixar imagem.");
             return;
         }
+        if (insideApp()) {
+            try {
+                await shareInApp(flyerFile, "Confira o próximo confronto no Arena Match!");
+            } catch (error) {
+                showError("Não foi possível compartilhar o flyer neste dispositivo.");
+            }
+            return;
+        }
         try {
             await navigator.share({
                 files: [flyerFile],
@@ -717,6 +851,10 @@
         gerar: generate,
         baixar: download,
         compartilhar: share,
+        renderizar: render,
+        podeCompartilharArquivo: canShareFile,
+        noApp: insideApp,
+        compartilharNoApp: shareInApp,
         aoFechar: onDialogHide
     };
 })(window, document);

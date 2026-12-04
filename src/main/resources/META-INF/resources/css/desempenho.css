@@ -513,6 +513,149 @@
     font-variant-numeric: tabular-nums;
 }
 
+/* --- ARENA-72: abas do scout (Geral | Partidas externas) e período --- */
+.dsp-filtros {
+    display: flex;
+    flex-direction: column;
+    gap: var(--am-space-3);
+}
+
+.dsp-filtros .am-field { margin: 0; }
+
+.am-ui .dsp-filtros .ui-selectonemenu { width: 100%; }
+
+/* Abas sublinhadas, para não confundir com a troca Ranking geral | Meu scout acima. */
+.dsp-abas--scout {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    padding: 0;
+    border: 0;
+    border-bottom: 1px solid var(--am-color-border);
+    border-radius: 0;
+    background: none;
+    gap: 0;
+}
+
+.dsp-abas--scout .dsp-aba {
+    margin-bottom: -1px;
+    border: 0;
+    border-bottom: 3px solid transparent;
+    border-radius: 0;
+}
+
+.dsp-abas--scout .dsp-aba.is-ativa {
+    border-bottom-color: var(--am-color-accent);
+    background: none;
+    color: var(--am-color-text-strong);
+}
+
+/* No celular as três abas ficam só com o texto, para caber sem cortar. */
+.dsp-abas--scout .dsp-aba > i { display: none; }
+
+/* Aba Geral: partida externa com o mesmo cartão do jogo do app, só com o ícone no canto superior direito. */
+.dsp-jogo--externa {
+    position: relative;
+}
+
+.dsp-jogo-externa {
+    position: absolute;
+    top: var(--am-space-3);
+    right: var(--am-space-3);
+    display: inline-flex;
+    align-items: center;
+    color: var(--am-color-text-muted);
+    font-size: var(--am-font-size-sm);
+}
+
+.dsp-scout-origem { margin-top: calc(-1 * var(--am-space-1)); }
+
+/* Cartão compacto da partida externa: campo e taxa numa linha só (quebra se não couber). */
+.dsp-jogo-detalhes {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--am-space-1) var(--am-space-4);
+    margin: 0;
+    font-size: var(--am-font-size-sm);
+}
+
+/* ARENA-101: na aba Partidas externas, o botão Convidar fica na linha da data, à direita. */
+.dsp-jogo.dsp-jogo--convite {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+}
+
+.dsp-jogo--convite > .dsp-jogo-topo,
+.dsp-jogo--convite > .dsp-jogo-convite { grid-row: 1; }
+.dsp-jogo--convite > .dsp-jogo-convite { grid-column: 2; }
+.dsp-jogo--convite > .dsp-placar,
+.dsp-jogo--convite > .dsp-jogo-detalhes { grid-column: 1 / -1; }
+
+/* ARENA-73: link para Vínculos na aba Partidas externas. */
+.dsp-link-vinculos {
+    display: inline-block;
+    padding-block: var(--am-space-2);
+    color: var(--am-color-accent-soft);
+    font-weight: 700;
+}
+
+/* ARENA-73: jogo registrado por outro time e confirmado pelo seu. */
+.dsp-jogo-registrado {
+    grid-column: 1 / -1;
+    color: var(--am-color-text-muted);
+    font-size: var(--am-font-size-xs);
+}
+
+/* Celular: só o ícone (o nome vem do aria-label e do title); o texto aparece a partir de 576px. */
+.am-ui .dsp-btn-convite.ui-button {
+    min-width: var(--am-touch-target);
+    min-height: var(--am-touch-target);
+    margin: 0;
+    white-space: nowrap;
+}
+
+.am-ui .dsp-btn-convite.ui-button .ui-button-text {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+}
+
+.dsp-placar-mando {
+    color: var(--am-color-text-muted);
+    font-weight: 600;
+}
+
+/* Métricas do Meu Scout: 4 / 3 / Taxas na linha inteira no celular; 7 + Taxas (2 colunas) a partir de 1200px. */
+.dsp-metricas--scout { grid-template-columns: repeat(12, minmax(0, 1fr)); }
+.dsp-metricas--scout > .dsp-metrica { grid-column: span 3; }
+.dsp-metricas--scout > .dsp-metrica:nth-child(n+5) { grid-column: span 4; }
+.dsp-metricas--scout > .dsp-metrica.dsp-metrica--taxas { grid-column: 1 / -1; }
+
+.dsp-metrica--receita dd { color: #3b82f6; }
+.dsp-metrica--despesa dd { color: #ef4444; }
+
+.dsp-jogo-detalhes > div {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 var(--am-space-2);
+    min-width: 0;
+}
+
+.dsp-jogo-detalhes dt {
+    color: var(--am-color-text-muted);
+    font-weight: 600;
+}
+
+.dsp-jogo-detalhes dt::after { content: ":"; }
+
+.dsp-jogo-detalhes dd {
+    margin: 0;
+    min-width: 0;
+    color: var(--am-color-text);
+    overflow-wrap: anywhere;
+}
+
 .dsp-mais { margin-top: var(--am-space-3); }
 
 .am-ui .dsp-mais .ui-button { width: 100%; }
@@ -644,6 +787,19 @@
         grid-template-columns: 10.5rem minmax(0, 1fr);
         align-items: center;
     }
+
+    .dsp-filtros .am-field { max-width: 18rem; }
+    .dsp-abas--scout { flex: none; }
+    .dsp-jogo--externa { padding-right: 2.5rem; }
+    .dsp-abas--scout .dsp-aba > i { display: inline; }
+
+    .dsp-jogo-detalhes { grid-column: 1 / -1; }
+
+    /* Partidas externas: placar ao lado da data e o botão Convidar na mesma linha, à direita. */
+    .dsp-jogo.dsp-jogo--convite { grid-template-columns: 10.5rem minmax(0, 1fr) auto; }
+    .dsp-jogo--convite > .dsp-placar { grid-column: 2; grid-row: 1; }
+    .dsp-jogo--convite > .dsp-jogo-convite { grid-column: 3; }
+    .am-ui .dsp-btn-convite.ui-button .ui-button-text { position: static; width: auto; height: auto; overflow: visible; clip: auto; }
 }
 
 /* =====================================================================
@@ -683,6 +839,11 @@
    resultados)
    ===================================================================== */
 @media (min-width: 1200px) {
+    .dsp-metricas--scout { grid-template-columns: repeat(9, minmax(0, 1fr)); }
+    .dsp-metricas--scout > .dsp-metrica,
+    .dsp-metricas--scout > .dsp-metrica:nth-child(n+5) { grid-column: auto; }
+    .dsp-metricas--scout > .dsp-metrica.dsp-metrica--taxas { grid-column: span 2; }
+
     .dsp-metricas--8 { grid-template-columns: repeat(8, minmax(0, 1fr)); }
 
     .dsp-adv {
