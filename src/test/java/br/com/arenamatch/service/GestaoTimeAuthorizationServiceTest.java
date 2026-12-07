@@ -8,13 +8,14 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
-import br.com.arenamatch.dto.UsuarioDTO;
+
 import br.com.arenamatch.entity.Time;
 import br.com.arenamatch.entity.Usuario;
 import br.com.arenamatch.enums.PlanoAssinatura;
 import br.com.arenamatch.enums.StatusPagamento;
 import br.com.arenamatch.repository.TimeRepository;
 import br.com.arenamatch.repository.UsuarioRepository;
+import java.time.LocalDateTime;
 import java.util.Optional;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -34,7 +35,7 @@ class GestaoTimeAuthorizationServiceTest {
     void preparar() {
         usuarioRepository = mock(UsuarioRepository.class);
         timeRepository = mock(TimeRepository.class);
-        service = new GestaoTimeAuthorizationService(usuarioRepository, timeRepository);
+        service = new GestaoTimeAuthorizationService(usuarioRepository, timeRepository, new AssinaturaService(usuarioRepository));
     }
 
     @AfterEach
@@ -43,21 +44,19 @@ class GestaoTimeAuthorizationServiceTest {
     }
 
     @Test
-    void deveLiberarSomenteProPagoParaEntidadeEDto() {
-        Usuario usuario = usuario(PlanoAssinatura.PRO, StatusPagamento.PAGO);
-        UsuarioDTO dto = new UsuarioDTO();
-        dto.setPlanoAssinatura(PlanoAssinatura.PRO);
-        dto.setStatusPagamento(StatusPagamento.PAGO);
+    void deveSeguirARegraDeAcessoCompletoDosRecursosPagos() {
+        assertTrue(service.possuiAcesso(usuario(PlanoAssinatura.PRO, StatusPagamento.PAGO)));
+        assertTrue(service.possuiAcesso(usuario(PlanoAssinatura.PREMIUM, StatusPagamento.PAGO)));
+        assertTrue(service.possuiAcesso(trial(LocalDateTime.now().plusDays(10))));
 
-        assertTrue(service.possuiProPago(usuario));
-        assertTrue(service.possuiProPago(dto));
-        assertFalse(service.possuiProPago(PlanoAssinatura.BASICO, StatusPagamento.PAGO));
-        assertFalse(service.possuiProPago(PlanoAssinatura.TRIAL, StatusPagamento.TRIAL));
-        assertFalse(service.possuiProPago(PlanoAssinatura.PRO, StatusPagamento.PENDENTE));
-        assertFalse(service.possuiProPago(PlanoAssinatura.PRO, StatusPagamento.ATRASADO));
-        assertFalse(service.possuiProPago(PlanoAssinatura.PRO, StatusPagamento.CANCELADO));
-        assertFalse(service.possuiProPago(PlanoAssinatura.PRO, StatusPagamento.EXPIRADO));
-        assertFalse(service.possuiProPago((Usuario) null));
+        assertFalse(service.possuiAcesso(trial(LocalDateTime.now().minusMinutes(1))));
+        assertFalse(service.possuiAcesso(usuario(PlanoAssinatura.BASICO, StatusPagamento.PAGO)));
+        assertFalse(service.possuiAcesso(usuario(PlanoAssinatura.BASICO, StatusPagamento.EXPIRADO)));
+        assertFalse(service.possuiAcesso(usuario(PlanoAssinatura.PRO, StatusPagamento.PENDENTE)));
+        assertFalse(service.possuiAcesso(usuario(PlanoAssinatura.PRO, StatusPagamento.ATRASADO)));
+        assertFalse(service.possuiAcesso(usuario(PlanoAssinatura.PRO, StatusPagamento.CANCELADO)));
+        assertFalse(service.possuiAcesso(usuario(PlanoAssinatura.PREMIUM, StatusPagamento.PENDENTE)));
+        assertFalse(service.possuiAcesso(null));
     }
 
     @Test
@@ -67,7 +66,32 @@ class GestaoTimeAuthorizationServiceTest {
         assertEquals(GestaoTimeAuthorizationService.MENSAGEM_REGULARIZACAO,
                 service.mensagemBloqueio(PlanoAssinatura.PRO, StatusPagamento.ATRASADO));
         assertTrue(service.precisaRegularizar(PlanoAssinatura.PRO, StatusPagamento.PENDENTE));
+        assertTrue(service.precisaRegularizar(PlanoAssinatura.PREMIUM, StatusPagamento.ATRASADO));
         assertFalse(service.precisaRegularizar(PlanoAssinatura.BASICO, StatusPagamento.EXPIRADO));
+        assertFalse(service.precisaRegularizar(PlanoAssinatura.TRIAL, StatusPagamento.EXPIRADO));
+    }
+
+    @Test
+    void deveLiberarTrialEmVigorNoContexto() {
+        Usuario usuario = trial(LocalDateTime.now().plusDays(30));
+        Time time = time(10L, usuario);
+        prepararContexto(usuario, time);
+
+        assertTrue(service.exigirAcessoPro().acessoPro());
+    }
+
+    @Test
+    void deveBloquearTrialVencidoEConverterParaBasico() {
+        Usuario usuario = trial(LocalDateTime.now().minusDays(1));
+        Time time = time(10L, usuario);
+        prepararContexto(usuario, time);
+        when(usuarioRepository.save(usuario)).thenReturn(usuario);
+
+        ResponseStatusException erro = assertThrows(ResponseStatusException.class, service::exigirAcessoPro);
+
+        assertEquals(HttpStatus.FORBIDDEN, erro.getStatusCode());
+        assertEquals(PlanoAssinatura.BASICO, usuario.getPlanoAssinatura());
+        assertEquals(StatusPagamento.EXPIRADO, usuario.getStatusPagamento());
     }
 
     @Test
@@ -150,6 +174,12 @@ class GestaoTimeAuthorizationServiceTest {
         usuario.setEmail("representante@arena.test");
         usuario.setPlanoAssinatura(plano);
         usuario.setStatusPagamento(pagamento);
+        return usuario;
+    }
+
+    private Usuario trial(LocalDateTime expiracao) {
+        Usuario usuario = usuario(PlanoAssinatura.TRIAL, StatusPagamento.TRIAL);
+        usuario.setDataExpiracao(expiracao);
         return usuario;
     }
 

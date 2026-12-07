@@ -12,7 +12,6 @@ import br.com.arenamatch.dto.UsuarioDTO;
 import br.com.arenamatch.enums.Perfil;
 import br.com.arenamatch.enums.PlanoAssinatura;
 import br.com.arenamatch.enums.StatusPagamento;
-import br.com.arenamatch.service.GestaoTimeAuthorizationService;
 import jakarta.enterprise.context.SessionScoped;
 import jakarta.faces.context.FacesContext;
 import jakarta.inject.Inject;
@@ -22,7 +21,10 @@ import lombok.Getter;
 @Named
 @SessionScoped
 public class SessaoBean implements Serializable {
-    
+
+    // Fixo para que a sessão gravada pelo Tomcat (SESSIONS.ser) continue válida depois de mudanças compatíveis na classe.
+    private static final long serialVersionUID = 1L;
+
     @Getter 
     private UsuarioDTO usuarioLogado;
 
@@ -37,7 +39,6 @@ public class SessaoBean implements Serializable {
     
     @Inject private ChatClient chatClient;
     @Inject private NotificacaoClient notificacaoClient;
-    @Inject private GestaoTimeAuthorizationService gestaoTimeAuthorizationService;
 
     public boolean isLogado() {
         return usuarioLogado != null;
@@ -51,22 +52,23 @@ public class SessaoBean implements Serializable {
         return usuarioLogado != null && usuarioLogado.getIdTime() != null;
     }
 
-    public boolean isAssinantePro() {
-        atualizarTrialLocalSeExpirado();
-        return gestaoTimeAuthorizationService.possuiProPago(usuarioLogado);
-    }
-
+    /** Texto da tela bloqueada da Gestão de Time. A autorização real fica no backend (ARENA-105). */
     public String getMensagemBloqueioGestaoTime() {
         atualizarTrialLocalSeExpirado();
-        if (usuarioLogado == null) return "Entre para acessar a gestao do seu time.";
-        return gestaoTimeAuthorizationService.mensagemBloqueio(
-                usuarioLogado.getPlanoAssinatura(), usuarioLogado.getStatusPagamento());
+        if (usuarioLogado == null) return "Entre para acessar a gestão do seu time.";
+        return isPagamentoPendente()
+                ? "Regularize o pagamento do plano PRO para reativar a gestão do seu time."
+                : "Assine o plano PRO para acessar a gestão do seu time!";
     }
 
     public String getAcaoBloqueioGestaoTime() {
-        return usuarioLogado != null && gestaoTimeAuthorizationService.precisaRegularizar(
-                usuarioLogado.getPlanoAssinatura(), usuarioLogado.getStatusPagamento())
-                ? "Regularizar acesso" : "Conhecer o plano PRO";
+        return isPagamentoPendente() ? "Regularizar acesso" : "Conhecer o plano PRO";
+    }
+
+    private boolean isPagamentoPendente() {
+        return usuarioLogado != null && usuarioLogado.getPlanoAssinatura() != null
+                && usuarioLogado.getPlanoAssinatura().incluiPro()
+                && usuarioLogado.getStatusPagamento() != StatusPagamento.PAGO;
     }
 
     public String getPlanoAssinaturaLabel() {

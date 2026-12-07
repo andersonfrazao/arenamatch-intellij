@@ -317,6 +317,16 @@ As estatísticas oficiais e o ranking são derivados da tabela `partida`. O plac
 - **Autocomplete do adversário** (`RegistroPartidaBean.completarAdversario`): ignora acento e maiúsculas ("uniao" encontra "União") e mostra primeiro os nomes que começam pelo que foi digitado, para reaproveitar o adversário existente em vez de criar outro. O registro em si continua comparando o nome só sem diferenciar maiúsculas (`nome_normalizado`).
 - **Entradas da tela:** o botão **Vínculos** na Minha Agenda, o link **Ver vínculos** na aba Partidas externas do Meu Scout e os avisos do sino.
 
+
+### 3.8. Gestão de Time (épico ARENA-35; na main pela ARENA-105)
+
+As histórias ARENA-36 a 43 foram feitas na branch `ARENA-42`, antes do mobile first, e chegaram à `main` pela ARENA-105 (merge da `ARENA-42` + telas refeitas).
+
+- **Telas:** `gestao-time.xhtml` (elenco sem parâmetro; prancheta, substituições e súmula com `?partida=<id>`), `partidas-gestao.xhtml`, `estatisticas-gestao.xhtml` e `estatisticas-jogador.xhtml`. Abas comuns e bloqueio em `WEB-INF/template/gestao-cabecalho.xhtml`; CSS `css/gestao-time.css` (prefixo `gt-`); arrastar e soltar em `js/gestao-time.js`.
+- **Camadas:** `AtletaClient`, `GestaoPartidaClient` e `EstatisticasGestaoTimeClient` → `AtletaController`, `GestaoPartidaController` e `EstatisticasGestaoTimeController` → `AtletaService`, `GestaoPartidaService` (+ `GestaoPartidaValidator`, `MinutosJogadosCalculator`) e `EstatisticasGestaoTimeService`.
+- **Acesso:** `GestaoTimeAuthorizationService` descobre usuário e time pelo JWT e delega o plano ao `AssinaturaService.temAcessoCompleto` (PRO ou PREMIUM pagos e Trial em vigor). Sem acesso, a API responde 403 com a mensagem de assinar ou de regularizar o pagamento; recurso de outro time responde 404. Na tela, o Bean usa `SessaoBean.acessoCompleto` só para mostrar o bloqueio. O downgrade não apaga dados.
+- **Navegação:** barra lateral com a seção "Meu Time" (Jogadores, Partidas, Estatísticas) e "Vínculos"; no celular, o item **Mais** da barra inferior abre o painel com Meu Time, Vínculos, Meus Dados, Fale Conosco, Admin e Sair. Na Agenda, o jogo do app ganha "Escalação e súmula" a partir do horário de início.
+- **Regras:** súmula só para o próprio time; gols e cartões liberados com o placar informado; publicar exige placar confirmado e gols que conferem com o placar; estatísticas só de súmula publicada, de partida com placar `CONFIRMADO` e fora de `CANCELADO`/`EXPIRADO`.
 ### 3.7. Ligas, chat, notificações e tarefas
 
 As ligas agrupam times, possuem um time administrador, convites, solicitações de entrada e chat próprio. A associação é persistida em `time_liga`. A criação inclui o administrador como membro e a remoção de membros preserva esse responsável.
@@ -390,6 +400,9 @@ Os scripts ficam em `src/main/resources/db/migration`. A árvore analisada cont�
 | `V70.2__ARENA_70_campo_taxa_opcionais_partida_externa.sql` | `nome_campo` e `valor_taxa` aceitam nulo (visitante sem dados do mandante; mandante sem campo ou taxa no cadastro) |
 | `V71.0__ARENA_71_placar_cancelamento_partida_externa.sql` | `cancelada_em` e `placar_informado_em` em `partida_externa`, com índice parcial dos jogos ativos |
 | `V73.0__ARENA_73_vinculo_adversario_externo.sql` | `codigo_convite` (com preenchimento dos existentes), `id_time_vinculado` e `vinculado_em` em `adversario_externo`; tabelas `solicitacao_vinculo`, `solicitacao_vinculo_adversario` e `reconhecimento_partida_externa` |
+| `V40__criar_estrutura_gestao_time.sql` | Gestão de Time (ARENA-37 a 43, branch ARENA-42; entrou na main pela ARENA-105 e roda em dev/prod por `out-of-order`): `atleta`, `gestao_partida`, `participacao_partida` e `evento_sumula` |
+| `V41__adicionar_indices_estatisticas_gestao_time.sql` | Índices das estatísticas da Gestão de Time |
+| `V42__adicionar_substituicoes_e_duracao_partida.sql` | `duracao_minutos` em `gestao_partida` e tabela `substituicao_partida` |
 
 ### 4.3. Convenção das próximas migrations
 
@@ -404,6 +417,7 @@ V70.1__ARENA_70_placar_partida_externa.sql
 
 - Usar `V<numero-do-jira>.<sequencia>__ARENA_<numero-do-jira>_<descricao>.sql`.
 - Preservar versões e conteúdo dos scripts já aplicados. Acrescentar uma migration para novas alterações.
+- O padrão vale só para migrations **novas**. Uma migration que já rodou em qualquer banco, inclusive local ou vinda de branch antiga (ex.: `V40`–`V42` da Gestão de Time), mantém o nome e o conteúdo originais, mesmo fora do padrão: renomear faz o Flyway tratá-la como nova e quebra quem já a aplicou.
 - Manter cada versão única entre branches e considerar dependências entre scripts.
 - `spring.flyway.out-of-order=true` está configurado nos arquivos de aplicação e permite executar versões pendentes inferiores à maior versão aplicada.
 - Os arquivos base e dev também configuram tolerância a migrations futuras/ausentes. A propriedade legada `spring.flyway.ignore-missing-migrations` aparece nesses arquivos junto de `spring.flyway.ignore-migration-patterns`.

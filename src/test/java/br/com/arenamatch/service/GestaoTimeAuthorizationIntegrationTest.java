@@ -42,7 +42,7 @@ class GestaoTimeAuthorizationIntegrationTest {
         Time time = time(10L, usuario);
         prepararContexto(usuarioRepository, timeRepository, usuario, time);
         AtletaService atletaService = new AtletaService(atletaRepository,
-                new GestaoTimeAuthorizationService(usuarioRepository, timeRepository));
+                new GestaoTimeAuthorizationService(usuarioRepository, timeRepository, new AssinaturaService(usuarioRepository)));
 
         ResponseStatusException erro = assertThrows(ResponseStatusException.class,
                 () -> atletaService.criar(new AtletaRequestDTO("Ana", null)));
@@ -65,7 +65,7 @@ class GestaoTimeAuthorizationIntegrationTest {
         prepararContexto(usuarioRepository, timeRepository, usuario, meuTime);
         when(atletaRepository.findById(99L)).thenReturn(Optional.of(atletaAlheio));
         AtletaService atletaService = new AtletaService(atletaRepository,
-                new GestaoTimeAuthorizationService(usuarioRepository, timeRepository));
+                new GestaoTimeAuthorizationService(usuarioRepository, timeRepository, new AssinaturaService(usuarioRepository)));
 
         ResponseStatusException erro = assertThrows(ResponseStatusException.class,
                 () -> atletaService.atualizar(99L, new AtletaRequestDTO("Atleta", null)));
@@ -90,7 +90,7 @@ class GestaoTimeAuthorizationIntegrationTest {
         when(partidaRepository.findById(77L)).thenReturn(Optional.of(partidaAlheia));
         when(validator.pertenceAPartida(partidaAlheia, meuTime)).thenReturn(false);
         GestaoTimeAuthorizationService authorizationService =
-                new GestaoTimeAuthorizationService(usuarioRepository, timeRepository);
+                new GestaoTimeAuthorizationService(usuarioRepository, timeRepository, new AssinaturaService(usuarioRepository));
         GestaoPartidaService gestaoService = new GestaoPartidaService(
                 gestaoRepository, partidaRepository, mock(br.com.arenamatch.repository.ParticipacaoPartidaRepository.class),
                 atletaRepository, validator, authorizationService);

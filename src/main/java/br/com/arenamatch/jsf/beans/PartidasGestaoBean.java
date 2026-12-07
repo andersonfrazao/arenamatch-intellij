@@ -30,7 +30,7 @@ public class PartidasGestaoBean implements Serializable {
 
     @PostConstruct
     public void init() {
-        if (sessaoBean.isAssinantePro()) carregarPagina();
+        if (sessaoBean.isAcessoCompleto()) carregarPagina();
     }
 
     public void carregarMais() {

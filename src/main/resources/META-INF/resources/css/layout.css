@@ -798,6 +798,201 @@ html {
     .am-bottom-nav { display: none; }
 }
 
+/* =====================================================================
+   5.1 MENU "MAIS" (celular e tablet, ARENA-105)
+   O botão fica na barra inferior; o painel abre logo acima dela com
+   Meu Time (Gestão de Time), Vínculos, Meus Dados, Suporte, Admin e Sair.
+   ===================================================================== */
+
+/* O "Mais" é um <button>: tira a aparência padrão para ficar igual aos links. */
+button.am-b-item {
+    margin: 0;
+    border: 0;
+    background: none;
+    font-family: inherit;
+    cursor: pointer;
+}
+
+.am-b-item:focus-visible,
+.am-mais a:focus-visible,
+.am-mais button:focus-visible {
+    outline: var(--am-focus-ring);
+    outline-offset: -3px;
+}
+
+.am-b-mais[aria-expanded="true"] { color: var(--am-color-accent-soft); }
+
+.am-mais-fundo {
+    position: fixed;
+    inset: 0;
+    z-index: calc(var(--am-z-fixed-nav) - 1);
+    background: rgba(2, 6, 23, 0.55);
+}
+
+.am-mais {
+    position: fixed;
+    left: max(var(--am-space-2), var(--am-safe-left));
+    right: max(var(--am-space-2), var(--am-safe-right));
+    bottom: calc(var(--am-bottom-nav-height) + var(--am-safe-bottom) + var(--am-space-2));
+    z-index: var(--am-z-fixed-nav);
+    display: flex;
+    flex-direction: column;
+    gap: var(--am-space-3);
+    max-height: calc(100dvh - var(--am-bottom-nav-height) - var(--am-safe-bottom) - var(--am-safe-top) - var(--am-space-6));
+    padding: var(--am-space-3);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    border: 1px solid var(--am-color-border);
+    border-radius: var(--am-radius-lg);
+    background: var(--am-color-surface-bar);
+    box-shadow: var(--am-shadow-popover);
+}
+
+.am-mais[hidden],
+.am-mais-fundo[hidden] { display: none; }
+
+.am-mais-cabecalho {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--am-space-2);
+}
+
+.am-mais-titulo {
+    margin: 0;
+    color: var(--am-color-text-strong);
+    font-size: var(--am-font-size-md);
+    font-weight: 800;
+}
+
+.am-mais-fechar {
+    display: inline-grid;
+    place-items: center;
+    width: var(--am-touch-target);
+    height: var(--am-touch-target);
+    border: 0;
+    border-radius: var(--am-radius-sm);
+    background: none;
+    color: var(--am-color-text-muted);
+    font-size: 1.1rem;
+    cursor: pointer;
+}
+
+.am-mais-fechar:hover { background: var(--am-color-surface-hover); color: var(--am-color-text-strong); }
+
+.am-mais-grupo {
+    display: flex;
+    flex-direction: column;
+    gap: var(--am-space-2);
+}
+
+.am-mais-grupo + .am-mais-grupo {
+    padding-top: var(--am-space-3);
+    border-top: 1px solid var(--am-color-border);
+}
+
+.am-mais-grupo-titulo {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--am-space-2);
+    color: var(--am-color-text-subtle);
+    font-size: var(--am-font-size-xs);
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+}
+
+/* Atalhos do Meu Time: três blocos lado a lado, mesmo em 320px. */
+.am-mais-atalhos {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--am-space-2);
+}
+
+.am-mais-atalho {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: var(--am-space-1);
+    min-height: 4.25rem;
+    padding: var(--am-space-2) var(--am-space-1);
+    border: 1px solid var(--am-color-border);
+    border-radius: var(--am-radius-md);
+    background: var(--am-color-surface);
+    color: var(--am-color-text);
+    font-size: var(--am-font-size-xs);
+    font-weight: 700;
+    text-align: center;
+    text-decoration: none;
+    overflow-wrap: anywhere;
+}
+
+.am-mais-atalho i { color: var(--am-color-accent-soft); font-size: 1.2rem; }
+
+.am-mais-atalho.active,
+.am-mais-atalho:hover {
+    border-color: var(--am-color-accent-border);
+    background: var(--am-color-accent-bg);
+    color: var(--am-color-text-strong);
+}
+
+.am-mais-lista { gap: 0; }
+.am-mais-form { margin: 0; }
+
+.am-mais-item {
+    display: flex;
+    align-items: center;
+    gap: var(--am-space-3);
+    min-height: var(--am-touch-target);
+    padding: var(--am-space-2) var(--am-space-3);
+    border-radius: var(--am-radius-sm);
+    color: var(--am-color-text);
+    font-weight: 600;
+    text-decoration: none;
+}
+
+.am-mais-item i {
+    width: 1.5rem;
+    color: var(--am-color-text-muted);
+    text-align: center;
+}
+
+.am-mais-item:hover { background: var(--am-color-surface-hover); color: var(--am-color-text-strong); }
+.am-mais-item.active { background: var(--am-color-accent-bg); color: var(--am-color-accent-soft); }
+.am-mais-item.active i { color: var(--am-color-accent-soft); }
+.am-mais-item--sair,
+.am-mais-item--sair i { color: var(--am-color-danger-text); }
+
+/* Celular na horizontal (pouca altura): os itens da lista ficam em duas colunas. */
+@media (orientation: landscape) and (max-height: 480px) {
+    .am-mais-lista { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .am-mais-atalho { min-height: var(--am-touch-target); flex-direction: row; }
+}
+
+@media (min-width: 576px) {
+    .am-mais {
+        left: auto;
+        width: 22rem;
+    }
+}
+
+@media (min-width: 992px) {
+    .am-mais,
+    .am-mais-fundo { display: none; }
+}
+
+/* Seção "Meu Time" da barra lateral: coroa com acesso, cadeado sem acesso. */
+.am-nav-section-title--pro {
+    display: flex;
+    align-items: center;
+    gap: var(--am-space-2);
+}
+
+.am-nav-pro { color: var(--am-color-warning); }
+.am-nav-bloqueado { color: var(--am-color-text-subtle); }
+
 
 /* =====================================================================
    6. INDICADOR GLOBAL DE CARREGAMENTO (p:ajaxStatus)

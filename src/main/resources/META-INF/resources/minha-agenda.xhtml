@@ -621,6 +621,11 @@
                                         <p:button value="Abrir chat" outcome="/chat.xhtml" icon="far fa-comments" styleClass="ui-button-outlined">
                                             <f:param name="p" value="#{evento.idPartida}"/>
                                         </p:button>
+                                        <!-- Gestão de Time (ARENA-105): escalação e súmula a partir do início do jogo. -->
+                                        <p:button value="Escalação e súmula" outcome="/gestao-time" icon="fas fa-chalkboard"
+                                                  rendered="#{evento.passouDaHora and sessaoBean.acessoCompleto}" styleClass="ui-button-outlined">
+                                            <f:param name="partida" value="#{evento.idPartida}"/>
+                                        </p:button>
                                         <p:commandButton value="Solicitar cancelamento" icon="fas fa-ban"
                                                          rendered="#{not evento.passouDaHora}"
                                                          action="#{minhaAgendaBean.prepararCancelamento(evento)}" process="@this"

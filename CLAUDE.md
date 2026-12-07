@@ -65,7 +65,7 @@ O plano pertence ao `Usuario` (`planoAssinatura` + `statusPagamento` + `dataExpi
 ## Banco de dados e Flyway
 
 - Migrations em `src/main/resources/db/migration`, no padrão **`V<jira>.<seq>__ARENA_<jira>_<descricao>.sql`** (ex.: `V70.1__ARENA_70_placar_partida_externa.sql`). Detalhes em `docs/migracoes-flyway.md`.
-- **Nunca altere nem renomeie uma migration já aplicada** em DEV/homologação/produção: crie a próxima sequência.
+- **Nunca altere nem renomeie uma migration já aplicada** em DEV/homologação/produção, nem em banco local ou vinda de branch antiga: crie a próxima sequência. O padrão de nome vale só para migrations **novas** (ex.: `V40`–`V42` da Gestão de Time ficam com o nome original).
 - Enums são gravados como texto (`EnumType.STRING`). Não renomeie valores persistidos. `CategoriaDTO` ainda aceita o **ordinal**, então não reordene `Categoria`.
 - Dinheiro em código novo usa `BigDecimal` (`NUMERIC(12,2)`). `Time.valorTaxa` é `Double` legado; converta ao ler.
 - A modalidade de uma partida é imutável (trigger no banco). O ranking oficial vem só de `partida` com placar `CONFIRMADO`; jogos registrados manualmente (`partida_externa`) **nunca** pontuam no ranking oficial. Jogo registrado cancelado (`cancelada_em` preenchida) fica no histórico, mas não ocupa horário nem entra em indicadores: toda consulta de ocupação ou estatística filtra `cancelada_em IS NULL`.

@@ -1,6 +1,5 @@
 package br.com.arenamatch.service;
 
-import br.com.arenamatch.dto.UsuarioDTO;
 import br.com.arenamatch.entity.Time;
 import br.com.arenamatch.entity.Usuario;
 import br.com.arenamatch.enums.PlanoAssinatura;
@@ -14,6 +13,10 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
+/**
+ * Identidade e acesso da Gestão de Time. O acesso segue a regra dos recursos pagos
+ * ({@link AssinaturaService#temAcessoCompleto}): PRO ou PREMIUM pagos e Trial em vigor (ARENA-105).
+ */
 @Service
 public class GestaoTimeAuthorizationService {
 
@@ -24,18 +27,21 @@ public class GestaoTimeAuthorizationService {
 
     private final UsuarioRepository usuarioRepository;
     private final TimeRepository timeRepository;
+    private final AssinaturaService assinaturaService;
 
-    public GestaoTimeAuthorizationService(UsuarioRepository usuarioRepository, TimeRepository timeRepository) {
+    public GestaoTimeAuthorizationService(UsuarioRepository usuarioRepository, TimeRepository timeRepository,
+                                          AssinaturaService assinaturaService) {
         this.usuarioRepository = usuarioRepository;
         this.timeRepository = timeRepository;
+        this.assinaturaService = assinaturaService;
     }
 
     public ContextoAcesso consultarContexto() {
-        Usuario usuario = usuarioAutenticado();
+        Usuario usuario = assinaturaService.atualizarTrialExpirado(usuarioAutenticado());
         Time time = timeRepository.findByResponsavel(usuario)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
                         "Time do usuario autenticado nao encontrado."));
-        return new ContextoAcesso(usuario, time, possuiProPago(usuario));
+        return new ContextoAcesso(usuario, time, possuiAcesso(usuario));
     }
 
     public ContextoAcesso exigirAcessoPro() {
@@ -57,16 +63,8 @@ public class GestaoTimeAuthorizationService {
         if (!permitido) throw new ResponseStatusException(HttpStatus.NOT_FOUND, recurso + " nao encontrado.");
     }
 
-    public boolean possuiProPago(Usuario usuario) {
-        return usuario != null && possuiProPago(usuario.getPlanoAssinatura(), usuario.getStatusPagamento());
-    }
-
-    public boolean possuiProPago(UsuarioDTO usuario) {
-        return usuario != null && possuiProPago(usuario.getPlanoAssinatura(), usuario.getStatusPagamento());
-    }
-
-    public boolean possuiProPago(PlanoAssinatura plano, StatusPagamento pagamento) {
-        return plano == PlanoAssinatura.PRO && pagamento == StatusPagamento.PAGO;
+    public boolean possuiAcesso(Usuario usuario) {
+        return assinaturaService.temAcessoCompleto(usuario);
     }
 
     public String mensagemBloqueio(PlanoAssinatura plano, StatusPagamento pagamento) {
@@ -74,8 +72,9 @@ public class GestaoTimeAuthorizationService {
                 ? MENSAGEM_REGULARIZACAO : MENSAGEM_UPGRADE;
     }
 
+    /** Assinante PRO/PREMIUM com pagamento pendente: a ação é regularizar, não assinar. */
     public boolean precisaRegularizar(PlanoAssinatura plano, StatusPagamento pagamento) {
-        return plano == PlanoAssinatura.PRO && pagamento != StatusPagamento.PAGO;
+        return plano != null && plano.incluiPro() && pagamento != StatusPagamento.PAGO;
     }
 
     private Usuario usuarioAutenticado() {

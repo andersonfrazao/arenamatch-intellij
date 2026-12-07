@@ -88,10 +88,35 @@
                             <h:panelGroup styleClass="am-sr-only" rendered="#{sessaoBean.qtdMensagensNaoLidas > 0}"> mensagens não lidas</h:panelGroup>
                         </h:link>
                     </h:panelGroup>
+                    <h:link outcome="/vinculos" styleClass="#{view.viewId eq '/vinculos.xhtml' ? 'active' : ''}"
+                            pt:aria-current="#{view.viewId eq '/vinculos.xhtml' ? 'page' : 'false'}">
+                        <i class="fas fa-link am-nav-icon" aria-hidden="true"></i> Vínculos
+                    </h:link>
                     <h:link outcome="/cadastro" styleClass="#{view.viewId eq '/cadastro.xhtml' ? 'active' : ''}"
                             pt:aria-current="#{view.viewId eq '/cadastro.xhtml' ? 'page' : 'false'}">
                         <i class="fas fa-id-card am-nav-icon" aria-hidden="true"></i> Meus Dados
                     </h:link>
+
+                    <!-- Gestão de Time (ARENA-105): sem acesso completo, os itens aparecem com cadeado e a página mostra o PRO. -->
+                    <h:panelGroup rendered="#{sessaoBean.possuiTime}" layout="block" styleClass="am-nav-section">
+                        <div class="am-nav-section-title am-nav-section-title--pro">
+                            Meu Time
+                            <i class="fas #{sessaoBean.acessoCompleto ? 'fa-crown am-nav-pro' : 'fa-lock am-nav-bloqueado'}" aria-hidden="true"></i>
+                            <h:panelGroup styleClass="am-sr-only" rendered="#{not sessaoBean.acessoCompleto}">(recurso do plano PRO)</h:panelGroup>
+                        </div>
+                        <h:link outcome="/gestao-time" styleClass="#{view.viewId eq '/gestao-time.xhtml' and empty gestaoTimeBean.partidaId ? 'active' : ''}"
+                                pt:aria-current="#{view.viewId eq '/gestao-time.xhtml' and empty gestaoTimeBean.partidaId ? 'page' : 'false'}">
+                            <i class="fas fa-user-group am-nav-icon" aria-hidden="true"></i> Jogadores
+                        </h:link>
+                        <h:link outcome="/partidas-gestao" styleClass="#{view.viewId eq '/partidas-gestao.xhtml' or (view.viewId eq '/gestao-time.xhtml' and not empty gestaoTimeBean.partidaId) ? 'active' : ''}"
+                                pt:aria-current="#{view.viewId eq '/partidas-gestao.xhtml' or (view.viewId eq '/gestao-time.xhtml' and not empty gestaoTimeBean.partidaId) ? 'page' : 'false'}">
+                            <i class="fas fa-clipboard-list am-nav-icon" aria-hidden="true"></i> Partidas
+                        </h:link>
+                        <h:link outcome="/estatisticas-gestao" styleClass="#{view.viewId eq '/estatisticas-gestao.xhtml' or view.viewId eq '/estatisticas-jogador.xhtml' ? 'active' : ''}"
+                                pt:aria-current="#{view.viewId eq '/estatisticas-gestao.xhtml' or view.viewId eq '/estatisticas-jogador.xhtml' ? 'page' : 'false'}">
+                            <i class="fas fa-chart-line am-nav-icon" aria-hidden="true"></i> Estatísticas
+                        </h:link>
+                    </h:panelGroup>
 
                     <div class="am-nav-section">
                         <div class="am-nav-section-title">Suporte</div>
@@ -466,21 +491,72 @@
                     <span>Chat</span>
                 </h:link>
             </h:panelGroup>
-            <h:link outcome="/cadastro" styleClass="am-b-item #{view.viewId eq '/cadastro.xhtml' ? 'active' : ''}"
-                    pt:aria-current="#{view.viewId eq '/cadastro.xhtml' ? 'page' : 'false'}">
-                <i class="fas fa-id-card am-b-icon" aria-hidden="true"></i><span>Dados</span>
-            </h:link>
-            <h:link outcome="/fale-conosco" styleClass="am-b-item #{view.viewId eq '/fale-conosco.xhtml' ? 'active' : ''}"
-                    pt:aria-current="#{view.viewId eq '/fale-conosco.xhtml' ? 'page' : 'false'}">
-                <i class="fas fa-headset am-b-icon" aria-hidden="true"></i><span>Suporte</span>
-            </h:link>
-            <h:link outcome="/admin" rendered="#{sessaoBean.admin}" styleClass="am-b-item #{view.viewId eq '/admin.xhtml' ? 'active' : ''}"
-                    pt:aria-current="#{view.viewId eq '/admin.xhtml' ? 'page' : 'false'}">
-                <i class="fas fa-user-shield am-b-icon" aria-hidden="true"></i><span>Admin</span>
-            </h:link>
+            <!-- "Mais" (ARENA-105): Meu Time, Vínculos, Meus Dados, Suporte, Admin e Sair ficam no painel abaixo. -->
+            <button type="button" id="amMaisBtn"
+                    class="am-b-item am-b-mais #{view.viewId eq '/cadastro.xhtml' or view.viewId eq '/fale-conosco.xhtml' or view.viewId eq '/admin.xhtml' or view.viewId eq '/vinculos.xhtml' or view.viewId eq '/gestao-time.xhtml' or view.viewId eq '/partidas-gestao.xhtml' or view.viewId eq '/estatisticas-gestao.xhtml' or view.viewId eq '/estatisticas-jogador.xhtml' ? 'active' : ''}"
+                    aria-expanded="false" aria-controls="amMaisPainel">
+                <i class="fas fa-bars am-b-icon" aria-hidden="true"></i><span>Mais</span>
+            </button>
         </nav>
 
-        <script src="#{request.contextPath}/js/layout.js?v=89"></script>
+        <div class="am-mais-fundo" hidden="hidden" data-am-mais-fechar="true"></div>
+        <div id="amMaisPainel" class="am-mais" role="dialog" aria-labelledby="amMaisTitulo" hidden="hidden" tabindex="-1">
+            <div class="am-mais-cabecalho">
+                <h2 id="amMaisTitulo" class="am-mais-titulo">Mais opções</h2>
+                <button type="button" class="am-mais-fechar" data-am-mais-fechar="true" aria-label="Fechar o menu">
+                    <i class="fas fa-times" aria-hidden="true"></i>
+                </button>
+            </div>
+
+            <h:panelGroup rendered="#{sessaoBean.possuiTime}" layout="block" styleClass="am-mais-grupo">
+                <div class="am-mais-grupo-titulo">
+                    <span>Meu Time</span>
+                    <h:panelGroup styleClass="am-chip am-chip--success" rendered="#{sessaoBean.acessoCompleto}">
+                        <i class="fas fa-crown" aria-hidden="true"></i> PRO
+                    </h:panelGroup>
+                    <h:panelGroup styleClass="am-chip am-chip--warning" rendered="#{not sessaoBean.acessoCompleto}">
+                        <i class="fas fa-lock" aria-hidden="true"></i> Plano PRO
+                    </h:panelGroup>
+                </div>
+                <div class="am-mais-atalhos">
+                    <h:link outcome="/gestao-time" styleClass="am-mais-atalho #{view.viewId eq '/gestao-time.xhtml' and empty gestaoTimeBean.partidaId ? 'active' : ''}">
+                        <i class="fas fa-user-group" aria-hidden="true"></i><span>Jogadores</span>
+                    </h:link>
+                    <h:link outcome="/partidas-gestao" styleClass="am-mais-atalho #{view.viewId eq '/partidas-gestao.xhtml' or (view.viewId eq '/gestao-time.xhtml' and not empty gestaoTimeBean.partidaId) ? 'active' : ''}">
+                        <i class="fas fa-clipboard-list" aria-hidden="true"></i><span>Partidas</span>
+                    </h:link>
+                    <h:link outcome="/estatisticas-gestao" styleClass="am-mais-atalho #{view.viewId eq '/estatisticas-gestao.xhtml' or view.viewId eq '/estatisticas-jogador.xhtml' ? 'active' : ''}">
+                        <i class="fas fa-chart-line" aria-hidden="true"></i><span>Estatísticas</span>
+                    </h:link>
+                </div>
+            </h:panelGroup>
+
+            <nav class="am-mais-grupo am-mais-lista" aria-label="Conta e suporte">
+                <h:link outcome="/vinculos" styleClass="am-mais-item #{view.viewId eq '/vinculos.xhtml' ? 'active' : ''}"
+                        pt:aria-current="#{view.viewId eq '/vinculos.xhtml' ? 'page' : 'false'}">
+                    <i class="fas fa-link" aria-hidden="true"></i><span>Vínculos</span>
+                </h:link>
+                <h:link outcome="/cadastro" styleClass="am-mais-item #{view.viewId eq '/cadastro.xhtml' ? 'active' : ''}"
+                        pt:aria-current="#{view.viewId eq '/cadastro.xhtml' ? 'page' : 'false'}">
+                    <i class="fas fa-id-card" aria-hidden="true"></i><span>Meus Dados</span>
+                </h:link>
+                <h:link outcome="/fale-conosco" styleClass="am-mais-item #{view.viewId eq '/fale-conosco.xhtml' ? 'active' : ''}"
+                        pt:aria-current="#{view.viewId eq '/fale-conosco.xhtml' ? 'page' : 'false'}">
+                    <i class="fas fa-headset" aria-hidden="true"></i><span>Fale Conosco</span>
+                </h:link>
+                <h:link outcome="/admin" rendered="#{sessaoBean.admin}" styleClass="am-mais-item #{view.viewId eq '/admin.xhtml' ? 'active' : ''}"
+                        pt:aria-current="#{view.viewId eq '/admin.xhtml' ? 'page' : 'false'}">
+                    <i class="fas fa-user-shield" aria-hidden="true"></i><span>Admin</span>
+                </h:link>
+                <h:form styleClass="am-mais-form">
+                    <p:commandLink action="#{sessaoBean.logout}" ajax="false" styleClass="am-mais-item am-mais-item--sair">
+                        <i class="fas fa-sign-out-alt" aria-hidden="true"></i><span>Sair do App</span>
+                    </p:commandLink>
+                </h:form>
+            </nav>
+        </div>
+
+        <script src="#{request.contextPath}/js/layout.js?v=105"></script>
     </h:panelGroup>
 
     <p:ajaxStatus onstart="PF('statusDialog').show()" onsuccess="PF('statusDialog').hide()" />

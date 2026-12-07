@@ -39,7 +39,7 @@ public class EstatisticasGestaoTimeBean implements Serializable {
     private boolean inicializado;
 
     public void inicializar() {
-        if (inicializado || !sessaoBean.isAssinantePro()) return;
+        if (inicializado || !sessaoBean.isAcessoCompleto()) return;
         inicializado = true;
         try {
             anosDisponiveis = client.listarAnos();
@@ -90,7 +90,7 @@ public class EstatisticasGestaoTimeBean implements Serializable {
     }
 
     public void consultar() {
-        if (!sessaoBean.isAssinantePro()) return;
+        if (!sessaoBean.isAcessoCompleto()) return;
         try {
             if ("jogadores".equals(visao)) {
                 painelJogadores = client.resumirJogadores(inicio, fim, busca, ordenacao);

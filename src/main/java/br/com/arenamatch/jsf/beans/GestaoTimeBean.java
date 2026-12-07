@@ -69,7 +69,7 @@ public class GestaoTimeBean implements Serializable {
 
     @PostConstruct
     public void init() {
-        if (!sessaoBean.isAssinantePro()) return;
+        if (!sessaoBean.isAcessoCompleto()) return;
         carregarAtletas();
         Map<String, String> parametros = FacesContext.getCurrentInstance().getExternalContext().getRequestParameterMap();
         String id = parametros.get("partida");

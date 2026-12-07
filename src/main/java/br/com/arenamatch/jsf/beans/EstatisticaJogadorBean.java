@@ -35,7 +35,7 @@ public class EstatisticaJogadorBean implements Serializable {
     private boolean inicializado;
 
     public void inicializar() {
-        if (inicializado || atleta == null || !sessaoBean.isAssinantePro()) return;
+        if (inicializado || atleta == null || !sessaoBean.isAcessoCompleto()) return;
         inicializado = true;
         if (inicio == null) inicio = LocalDate.now().withDayOfYear(1);
         if (fim == null) fim = LocalDate.now();
