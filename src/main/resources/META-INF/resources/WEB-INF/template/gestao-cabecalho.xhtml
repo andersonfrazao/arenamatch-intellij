@@ -1,0 +1,39 @@
+<ui:composition xmlns="http://www.w3.org/1999/xhtml"
+                xmlns:h="jakarta.faces.html"
+                xmlns:p="http://primefaces.org/ui"
+                xmlns:ui="jakarta.faces.facelets"
+                xmlns:pt="jakarta.faces.passthrough">
+    <!--
+        Cabeçalho comum da Gestão de Time (ARENA-105): CSS do módulo, abas e bloqueio.
+        Parâmetro "aba": jogadores | partidas | estatisticas.
+        Sem acesso completo (Básico, teste vencido ou pagamento pendente) a página mostra
+        só este bloqueio; a autorização real é feita no backend (GestaoTimeAuthorizationService).
+    -->
+    <h:outputStylesheet library="css" name="gestao-time.css"/>
+
+    <nav class="gt-abas" aria-label="Gestão do time">
+        <h:link outcome="/gestao-time" styleClass="gt-aba #{aba eq 'jogadores' ? 'gt-aba--ativa' : ''}"
+                pt:aria-current="#{aba eq 'jogadores' ? 'page' : 'false'}">
+            <i class="fas fa-user-group" aria-hidden="true"></i><span>Jogadores</span>
+        </h:link>
+        <h:link outcome="/partidas-gestao" styleClass="gt-aba #{aba eq 'partidas' ? 'gt-aba--ativa' : ''}"
+                pt:aria-current="#{aba eq 'partidas' ? 'page' : 'false'}">
+            <i class="fas fa-clipboard-list" aria-hidden="true"></i><span>Partidas</span>
+        </h:link>
+        <h:link outcome="/estatisticas-gestao" styleClass="gt-aba #{aba eq 'estatisticas' ? 'gt-aba--ativa' : ''}"
+                pt:aria-current="#{aba eq 'estatisticas' ? 'page' : 'false'}">
+            <i class="fas fa-chart-line" aria-hidden="true"></i><span>Estatísticas</span>
+        </h:link>
+    </nav>
+
+    <ui:fragment rendered="#{not sessaoBean.acessoCompleto}">
+        <section class="am-card gt-bloqueio" aria-labelledby="gtBloqueioTitulo">
+            <i class="fas fa-lock" aria-hidden="true"></i>
+            <h2 id="gtBloqueioTitulo" class="gt-titulo-secao">Gestão do Time disponível no PRO</h2>
+            <p>Elenco, escalação, súmula e estatísticas dos jogadores fazem parte dos planos PRO e PREMIUM e do período de teste.</p>
+            <p class="gt-texto-apagado">#{sessaoBean.mensagemBloqueioGestaoTime} Seus dados ficam guardados até a reativação.</p>
+            <p:button outcome="/fale-conosco" value="#{sessaoBean.acaoBloqueioGestaoTime}" icon="fas fa-crown"
+                      styleClass="ui-button-warning gt-bloqueio-acao"/>
+        </section>
+    </ui:fragment>
+</ui:composition>

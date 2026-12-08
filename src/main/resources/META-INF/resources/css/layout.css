@@ -798,6 +798,285 @@ html {
     .am-bottom-nav { display: none; }
 }
 
+/* =====================================================================
+   5.1 MENU "MAIS" (celular e tablet, ARENA-105)
+   O botão fica na barra inferior; o painel abre logo acima dela com
+   Meu Time (Gestão de Time), Vínculos, Meus Dados, Suporte, Admin e Sair.
+   ===================================================================== */
+
+/* O "Mais" é um <button>: tira a aparência padrão para ficar igual aos links. */
+button.am-b-item {
+    margin: 0;
+    border: 0;
+    background: none;
+    font-family: inherit;
+    cursor: pointer;
+}
+
+.am-b-item:focus-visible,
+.am-mais a:focus-visible,
+.am-mais button:focus-visible {
+    outline: var(--am-focus-ring);
+    outline-offset: -3px;
+}
+
+.am-b-mais[aria-expanded="true"] { color: var(--am-color-accent-soft); }
+
+.am-mais-fundo {
+    position: fixed;
+    inset: 0;
+    z-index: calc(var(--am-z-fixed-nav) - 1);
+    background: rgba(2, 6, 23, 0.55);
+}
+
+.am-mais {
+    position: fixed;
+    left: max(var(--am-space-2), var(--am-safe-left));
+    right: max(var(--am-space-2), var(--am-safe-right));
+    bottom: calc(var(--am-bottom-nav-height) + var(--am-safe-bottom) + var(--am-space-2));
+    z-index: var(--am-z-fixed-nav);
+    display: flex;
+    flex-direction: column;
+    gap: var(--am-space-3);
+    max-height: calc(100dvh - var(--am-bottom-nav-height) - var(--am-safe-bottom) - var(--am-safe-top) - var(--am-space-6));
+    padding: var(--am-space-3);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    border: 1px solid var(--am-color-border);
+    border-radius: var(--am-radius-lg);
+    background: var(--am-color-surface-bar);
+    box-shadow: var(--am-shadow-popover);
+    -webkit-backdrop-filter: blur(10px);
+    backdrop-filter: blur(10px);
+}
+
+.am-mais[hidden],
+.am-mais-fundo[hidden] { display: none; }
+
+.am-mais-cabecalho {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--am-space-2);
+}
+
+.am-mais-titulo {
+    margin: 0;
+    color: var(--am-color-text-strong);
+    font-size: var(--am-font-size-md);
+    font-weight: 800;
+}
+
+.am-mais-fechar {
+    display: inline-grid;
+    place-items: center;
+    width: var(--am-touch-target);
+    height: var(--am-touch-target);
+    border: 0;
+    border-radius: var(--am-radius-sm);
+    background: none;
+    color: var(--am-color-text-muted);
+    font-size: 1.1rem;
+    cursor: pointer;
+}
+
+.am-mais-fechar:hover { background: var(--am-color-surface-hover); color: var(--am-color-text-strong); }
+
+@media (min-width: 576px) {
+    .am-mais {
+        left: auto;
+        width: 22rem;
+    }
+}
+
+/* Celular na horizontal (pouca altura): painel largo, com os grupos em duas colunas. */
+@media (orientation: landscape) and (max-height: 480px) {
+    .am-mais {
+        left: max(var(--am-space-2), var(--am-safe-left));
+        width: auto;
+    }
+
+    .am-mais .am-menu {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        column-gap: var(--am-space-4);
+    }
+
+    .am-mais .am-menu-grupo + .am-menu-grupo { padding-top: 0; border-top: 0; }
+}
+
+@media (min-width: 992px) {
+    .am-mais,
+    .am-mais-fundo { display: none; }
+}
+
+/* ---------------------------------------------------------------------
+   5.2 MENU EM HIERARQUIA (ARENA-105): plano › funcionalidade › subitens.
+   Mesmo trecho (WEB-INF/template/menu-recursos.xhtml) na barra lateral e no "Mais".
+   --------------------------------------------------------------------- */
+
+.am-menu {
+    display: flex;
+    flex-direction: column;
+    gap: var(--am-space-3);
+}
+
+.am-menu--lateral {
+    margin-top: var(--am-space-3);
+    padding-top: var(--am-space-3);
+    border-top: 1px solid var(--am-color-border);
+}
+
+.am-menu-grupo {
+    display: flex;
+    flex-direction: column;
+    gap: var(--am-space-1);
+}
+
+.am-menu-grupo + .am-menu-grupo {
+    padding-top: var(--am-space-3);
+    border-top: 1px solid var(--am-color-border);
+}
+
+/* Título do plano + estado (Ativado / Em teste / Bloqueado). */
+.am-menu-plano {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--am-space-2);
+    padding: 0 var(--am-space-2);
+}
+
+.am-menu-plano-titulo {
+    color: var(--am-color-text-muted);
+    font-size: var(--am-font-size-xs);
+    font-weight: 800;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+}
+
+.am-menu-etiqueta {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    font-size: 0.72rem;
+    font-weight: 900;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+    white-space: nowrap;
+}
+
+.am-menu-etiqueta--ativado { color: var(--am-color-success); }
+.am-menu-etiqueta--teste { color: var(--am-color-warning); }
+.am-menu-etiqueta--bloqueado { color: var(--am-color-text-subtle); }
+
+.am-menu-etiqueta--breve {
+    flex: 0 0 auto;
+    margin-left: auto;
+    padding: 0.1rem 0.55rem;
+    border: 1px solid var(--am-color-warning-border);
+    border-radius: 999px;
+    background: var(--am-color-warning-bg);
+    color: var(--am-color-warning-text);
+    letter-spacing: 0;
+    text-transform: none;
+}
+
+/* Funcionalidade (Gestão do Time, Desempenho, Campeonatos) e itens de conta. */
+.am-menu-recurso {
+    display: flex;
+    align-items: center;
+    gap: var(--am-space-3);
+    min-height: var(--am-touch-target);
+    padding: var(--am-space-1) var(--am-space-2);
+    border-radius: var(--am-radius-sm);
+    color: var(--am-color-text);
+    font-weight: 700;
+    text-decoration: none;
+}
+
+.am-menu-recurso-icone {
+    width: 1.75rem;
+    flex: 0 0 1.75rem;
+    color: var(--am-color-accent-soft);
+    font-size: 1.1rem;
+    text-align: center;
+}
+
+.am-menu-recurso--bloqueado,
+.am-menu-recurso--bloqueado .am-menu-recurso-icone { color: var(--am-color-text-subtle); }
+
+.am-menu-link { font-weight: 600; }
+.am-menu-link .am-menu-recurso-icone { color: var(--am-color-text-muted); }
+
+/* Subitens com a linha vertical da hierarquia. */
+.am-menu-subitens {
+    margin: 0 0 var(--am-space-1) calc(var(--am-space-2) + 0.85rem);
+    padding: 0 0 0 var(--am-space-2);
+    list-style: none;
+    border-left: 2px solid var(--am-color-border-strong);
+}
+
+.am-menu-item {
+    display: flex;
+    align-items: center;
+    gap: var(--am-space-3);
+    min-height: var(--am-touch-target);
+    padding: var(--am-space-1) var(--am-space-3);
+    border-radius: var(--am-radius-sm);
+    color: var(--am-color-text-muted);
+    font-weight: 600;
+    text-decoration: none;
+}
+
+.am-menu-item i {
+    width: 1.25rem;
+    text-align: center;
+}
+
+/* Sem acesso: aparece, mas não é link; tocar não faz nada. */
+.am-menu-item--bloqueado {
+    color: var(--am-color-text-subtle);
+    cursor: not-allowed;
+    opacity: 0.7;
+}
+
+a.am-menu-item,
+a.am-menu-recurso { transition: background-color var(--am-transition), color var(--am-transition); }
+
+a.am-menu-item:hover,
+a.am-menu-recurso:hover {
+    background: var(--am-color-surface-hover);
+    color: var(--am-color-text-strong);
+}
+
+a.am-menu-item.active,
+a.am-menu-recurso.active,
+a.am-menu-item.active i,
+a.am-menu-recurso.active .am-menu-recurso-icone {
+    background: var(--am-color-accent-bg);
+    color: var(--am-color-accent-soft);
+}
+
+a.am-menu-item.active i,
+a.am-menu-recurso.active .am-menu-recurso-icone { background: none; }
+
+/* a.am-menu-link--sair: vence a cor de link do PrimeFaces (.ui-commandlink). */
+a.am-menu-link--sair,
+a.am-menu-link--sair .am-menu-recurso-icone { color: var(--am-color-danger-text); }
+
+.am-menu-form { margin: 0; }
+
+.am-menu a:focus-visible {
+    outline: var(--am-focus-ring);
+    outline-offset: -3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    a.am-menu-item,
+    a.am-menu-recurso { transition: none; }
+}
+
 
 /* =====================================================================
    6. INDICADOR GLOBAL DE CARREGAMENTO (p:ajaxStatus)

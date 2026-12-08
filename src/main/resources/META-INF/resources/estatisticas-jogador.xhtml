@@ -1,0 +1,109 @@
+﻿<ui:composition xmlns="http://www.w3.org/1999/xhtml"
+                xmlns:h="jakarta.faces.html"
+                xmlns:f="jakarta.faces.core"
+                xmlns:p="http://primefaces.org/ui"
+                xmlns:ui="jakarta.faces.facelets"
+                template="/WEB-INF/template/layout.xhtml">
+
+    <f:metadata>
+        <f:viewParam name="atleta" value="#{estatisticaJogadorBean.atleta}"/>
+        <f:viewParam name="modo" value="#{estatisticaJogadorBean.modo}"/>
+        <f:viewParam name="ano" value="#{estatisticaJogadorBean.ano}"/>
+        <f:viewParam name="inicio" value="#{estatisticaJogadorBean.inicio}"><f:convertDateTime type="localDate" pattern="yyyy-MM-dd"/></f:viewParam>
+        <f:viewParam name="fim" value="#{estatisticaJogadorBean.fim}"><f:convertDateTime type="localDate" pattern="yyyy-MM-dd"/></f:viewParam>
+        <f:viewAction action="#{estatisticaJogadorBean.inicializar}" onPostback="false"/>
+    </f:metadata>
+
+    <ui:define name="tituloPagina">Estatísticas do jogador</ui:define>
+    <ui:define name="subtituloPagina">Histórico individual</ui:define>
+
+    <ui:define name="conteudo">
+        <!-- Gestão de Time: histórico de um jogador (ARENA-43; mobile first na ARENA-105). -->
+        <div class="gt-pagina">
+            <ui:include src="/WEB-INF/template/gestao-cabecalho.xhtml">
+                <ui:param name="aba" value="estatisticas"/>
+            </ui:include>
+
+            <h:form id="formDetalhe" rendered="#{sessaoBean.acessoCompleto}">
+                <p:growl id="msgs" showDetail="true" life="5000"/>
+                <h:panelGroup id="painel" layout="block" styleClass="gt-pagina">
+                    <ui:fragment rendered="#{not empty estatisticaJogadorBean.detalhe}">
+                        <section class="am-card am-stack" aria-labelledby="gtJogadorNome">
+                            <div class="gt-cabecalho-secao">
+                                <div>
+                                    <span class="gt-rotulo">Jogador</span>
+                                    <h2 id="gtJogadorNome" class="gt-titulo-secao">#{estatisticaJogadorBean.nomeExibicao}</h2>
+                                    <p class="gt-texto-apagado">
+                                        #{estatisticaJogadorBean.detalhe.nome}
+                                        <h:outputText rendered="#{estatisticaJogadorBean.detalhe.situacao eq 'INATIVO'}" value=" · Jogador inativo"/>
+                                    </p>
+                                </div>
+                                <p:button value="Voltar às estatísticas" outcome="/estatisticas-gestao" icon="fas fa-arrow-left"
+                                          styleClass="ui-button-outlined ui-button-secondary">
+                                    <f:param name="visao" value="jogadores"/>
+                                    <f:param name="modo" value="#{estatisticaJogadorBean.modo}"/>
+                                    <f:param name="ano" value="#{estatisticaJogadorBean.ano}"/>
+                                    <f:param name="inicio" value="#{estatisticaJogadorBean.inicio}"/>
+                                    <f:param name="fim" value="#{estatisticaJogadorBean.fim}"/>
+                                </p:button>
+                            </div>
+
+                            <ul class="gt-indicadores" aria-label="Números do jogador">
+                                <li class="gt-indicador"><i class="fas fa-futbol" aria-hidden="true"></i><strong>#{estatisticaJogadorBean.detalhe.partidas}</strong><span>Partidas</span></li>
+                                <li class="gt-indicador gt-indicador--destaque"><i class="fas fa-bullseye" aria-hidden="true"></i><strong>#{estatisticaJogadorBean.detalhe.gols}</strong><span>Gols</span></li>
+                                <li class="gt-indicador"><i class="fas fa-square" aria-hidden="true"></i><strong>#{estatisticaJogadorBean.detalhe.cartoesAmarelos}</strong><span>Amarelos</span></li>
+                                <li class="gt-indicador"><i class="fas fa-square" aria-hidden="true"></i><strong>#{estatisticaJogadorBean.detalhe.cartoesVermelhos}</strong><span>Vermelhos</span></li>
+                            </ul>
+
+                            <div class="gt-indicador">
+                                <i class="fas fa-stopwatch" aria-hidden="true"></i>
+                                <strong>#{empty estatisticaJogadorBean.detalhe.minutosJogados ? '–' : estatisticaJogadorBean.detalhe.minutosJogados}</strong>
+                                <span>#{empty estatisticaJogadorBean.detalhe.minutosJogados ? 'Minutos não informados' : 'Minutos informados'}</span>
+                                <h:panelGroup rendered="#{estatisticaJogadorBean.detalhe.partidasSemMinutos gt 0}" styleClass="gt-texto-apagado">
+                                    #{estatisticaJogadorBean.detalhe.partidasSemMinutos} partida(s) sem dados suficientes para o cálculo.
+                                </h:panelGroup>
+                            </div>
+                        </section>
+
+                        <section class="am-stack" aria-labelledby="gtJogosTitulo">
+                            <h2 id="gtJogosTitulo" class="gt-titulo-secao">Jogos no período</h2>
+                            <ul class="gt-jogos">
+                                <ui:repeat value="#{estatisticaJogadorBean.historico}" var="jogo">
+                                    <li class="gt-jogo">
+                                        <div class="gt-jogo-topo">
+                                            <div>
+                                                <strong>vs. #{jogo.adversario}</strong>
+                                                <div class="gt-data">
+                                                    <h:outputText value="#{jogo.dataHora}"><f:convertDateTime type="localDateTime" pattern="dd/MM/yyyy 'às' HH:mm"/></h:outputText>
+                                                </div>
+                                            </div>
+                                            <span class="gt-jogo-placar">#{jogo.golsMeuTime} × #{jogo.golsAdversario}</span>
+                                        </div>
+                                        <div class="gt-etiquetas">
+                                            <h:panelGroup rendered="#{jogo.externa}" styleClass="am-chip" title="Jogo registrado pelo seu time: não entra no ranking"><i class="fas fa-pen" aria-hidden="true"></i> Registrado</h:panelGroup>
+                                            <span class="am-chip">#{jogo.papel}</span>
+                                            <h:panelGroup rendered="#{not empty jogo.numeroCamisa}" styleClass="am-chip">Camisa #{jogo.numeroCamisa}</h:panelGroup>
+                                            <h:panelGroup rendered="#{not empty jogo.posicao}" styleClass="am-chip">#{jogo.posicao}</h:panelGroup>
+                                            <span class="am-chip am-chip--info"><i class="fas fa-stopwatch" aria-hidden="true"></i> #{empty jogo.minutosJogados ? 'Tempo não informado' : jogo.minutosJogados.toString().concat(' min')}</span>
+                                            <h:panelGroup rendered="#{jogo.gols gt 0}" styleClass="am-chip am-chip--success">#{jogo.gols} gol(s)</h:panelGroup>
+                                            <h:panelGroup rendered="#{jogo.cartoesAmarelos gt 0}" styleClass="am-chip am-chip--warning">#{jogo.cartoesAmarelos} amarelo(s)</h:panelGroup>
+                                            <h:panelGroup rendered="#{jogo.cartoesVermelhos gt 0}" styleClass="am-chip am-chip--danger">#{jogo.cartoesVermelhos} vermelho(s)</h:panelGroup>
+                                        </div>
+                                    </li>
+                                </ui:repeat>
+                            </ul>
+                            <h:panelGroup rendered="#{empty estatisticaJogadorBean.historico}" layout="block" styleClass="am-card am-empty">
+                                <h2 class="gt-titulo-secao">Sem partidas no período</h2>
+                                <p class="gt-texto-apagado">Este jogador ainda não tem participação em súmula publicada.</p>
+                            </h:panelGroup>
+                            <h:panelGroup rendered="#{estatisticaJogadorBean.temMais}" layout="block" styleClass="gt-mais">
+                                <p:commandButton value="Carregar mais" icon="fas fa-chevron-down" action="#{estatisticaJogadorBean.carregarMais}"
+                                                 process="@this" update=":formDetalhe:painel :formDetalhe:msgs" styleClass="ui-button-outlined"/>
+                            </h:panelGroup>
+                        </section>
+                    </ui:fragment>
+                </h:panelGroup>
+            </h:form>
+        </div>
+    </ui:define>
+</ui:composition>

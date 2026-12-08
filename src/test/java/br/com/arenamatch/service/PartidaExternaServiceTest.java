@@ -43,6 +43,7 @@ class PartidaExternaServiceTest {
     @Mock private EntityManager entityManager;
     @Mock private CodigoConviteService codigosConvite;
     @Mock private ReconhecimentoPartidaExternaRepository reconhecimentos;
+    @Mock private br.com.arenamatch.repository.GestaoPartidaRepository gestoes;
     @InjectMocks private PartidaExternaService service;
 
     private Time time;
@@ -477,6 +478,8 @@ class PartidaExternaServiceTest {
         verify(partidas, never()).save(any());
         // ARENA-73: cada placar diferente volta para a revisão do time vinculado; o reenvio igual não.
         verify(reconhecimentos, times(2)).findById(70L);
+        // ARENA-105: cada placar diferente devolve a súmula publicada para revisão; o reenvio igual não.
+        verify(gestoes, times(2)).reabrirSumulaPublicadaDoJogoRegistrado(70L);
     }
 
     @Test
@@ -508,6 +511,8 @@ class PartidaExternaServiceTest {
         assertNotNull(canceladaEm);
         service.cancelar(70L);
         assertSame(canceladaEm, partida.getCanceladaEm());
+        // ARENA-105: só o primeiro cancelamento reabre a súmula publicada.
+        verify(gestoes, times(1)).reabrirSumulaPublicadaDoJogoRegistrado(70L);
         assertEquals(HttpStatus.CONFLICT, assertThrows(ResponseStatusException.class,
                 () -> service.informarPlacar(70L, new PlacarPartidaExternaDTO(3, 0))).getStatusCode());
         verify(partidas, never()).delete(any());

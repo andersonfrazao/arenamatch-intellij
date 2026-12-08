@@ -61,7 +61,7 @@
                     </div>
                 </div>
 
-                <nav class="am-nav flex-grow-1" aria-label="Menu principal">
+                <nav class="am-nav" aria-label="Menu principal">
                     <h:link outcome="/minha-agenda" styleClass="#{view.viewId eq '/minha-agenda.xhtml' ? 'active' : ''}"
                             pt:aria-current="#{view.viewId eq '/minha-agenda.xhtml' ? 'page' : 'false'}">
                         <i class="far fa-calendar-alt am-nav-icon" aria-hidden="true"></i> Agenda
@@ -88,22 +88,14 @@
                             <h:panelGroup styleClass="am-sr-only" rendered="#{sessaoBean.qtdMensagensNaoLidas > 0}"> mensagens não lidas</h:panelGroup>
                         </h:link>
                     </h:panelGroup>
-                    <h:link outcome="/cadastro" styleClass="#{view.viewId eq '/cadastro.xhtml' ? 'active' : ''}"
-                            pt:aria-current="#{view.viewId eq '/cadastro.xhtml' ? 'page' : 'false'}">
-                        <i class="fas fa-id-card am-nav-icon" aria-hidden="true"></i> Meus Dados
-                    </h:link>
+                </nav>
 
-                    <div class="am-nav-section">
-                        <div class="am-nav-section-title">Suporte</div>
-                        <h:link outcome="/fale-conosco" styleClass="#{view.viewId eq '/fale-conosco.xhtml' ? 'active' : ''}"
-                                pt:aria-current="#{view.viewId eq '/fale-conosco.xhtml' ? 'page' : 'false'}">
-                            <i class="fas fa-headset am-nav-icon text-blue-400" aria-hidden="true"></i> Fale Conosco
-                        </h:link>
-                        <h:link outcome="/admin" rendered="#{sessaoBean.admin}" styleClass="#{view.viewId eq '/admin.xhtml' ? 'active' : ''}"
-                                pt:aria-current="#{view.viewId eq '/admin.xhtml' ? 'page' : 'false'}">
-                            <i class="fas fa-user-shield am-nav-icon text-blue-400" aria-hidden="true"></i> Admin
-                        </h:link>
-                    </div>
+                <!-- Recursos por plano (ARENA-105): mesma hierarquia do painel "Mais" do celular. -->
+                <nav class="am-menu am-menu--lateral flex-grow-1" aria-label="Recursos e conta">
+                    <ui:include src="/WEB-INF/template/menu-recursos.xhtml">
+                        <ui:param name="idPrefixo" value="amMenuLateral"/>
+                        <ui:param name="comSair" value="false"/>
+                    </ui:include>
                 </nav>
 
                 <div class="am-team-box">
@@ -466,21 +458,32 @@
                     <span>Chat</span>
                 </h:link>
             </h:panelGroup>
-            <h:link outcome="/cadastro" styleClass="am-b-item #{view.viewId eq '/cadastro.xhtml' ? 'active' : ''}"
-                    pt:aria-current="#{view.viewId eq '/cadastro.xhtml' ? 'page' : 'false'}">
-                <i class="fas fa-id-card am-b-icon" aria-hidden="true"></i><span>Dados</span>
-            </h:link>
-            <h:link outcome="/fale-conosco" styleClass="am-b-item #{view.viewId eq '/fale-conosco.xhtml' ? 'active' : ''}"
-                    pt:aria-current="#{view.viewId eq '/fale-conosco.xhtml' ? 'page' : 'false'}">
-                <i class="fas fa-headset am-b-icon" aria-hidden="true"></i><span>Suporte</span>
-            </h:link>
-            <h:link outcome="/admin" rendered="#{sessaoBean.admin}" styleClass="am-b-item #{view.viewId eq '/admin.xhtml' ? 'active' : ''}"
-                    pt:aria-current="#{view.viewId eq '/admin.xhtml' ? 'page' : 'false'}">
-                <i class="fas fa-user-shield am-b-icon" aria-hidden="true"></i><span>Admin</span>
-            </h:link>
+            <!-- "Mais" (ARENA-105): Recursos PRO e PREMIUM, Conta e suporte e Sair ficam no painel abaixo. -->
+            <button type="button" id="amMaisBtn"
+                    class="am-b-item am-b-mais #{view.viewId eq '/cadastro.xhtml' or view.viewId eq '/fale-conosco.xhtml' or view.viewId eq '/admin.xhtml' or view.viewId eq '/vinculos.xhtml' or view.viewId eq '/gestao-time.xhtml' or view.viewId eq '/partidas-gestao.xhtml' or view.viewId eq '/estatisticas-gestao.xhtml' or view.viewId eq '/estatisticas-jogador.xhtml' ? 'active' : ''}"
+                    aria-expanded="false" aria-controls="amMaisPainel">
+                <i class="fas fa-bars am-b-icon" aria-hidden="true"></i><span>Mais</span>
+            </button>
         </nav>
 
-        <script src="#{request.contextPath}/js/layout.js?v=89"></script>
+        <div class="am-mais-fundo" hidden="hidden" data-am-mais-fechar="true"></div>
+        <div id="amMaisPainel" class="am-mais" role="dialog" aria-labelledby="amMaisTitulo" hidden="hidden" tabindex="-1">
+            <div class="am-mais-cabecalho">
+                <h2 id="amMaisTitulo" class="am-mais-titulo">Mais opções</h2>
+                <button type="button" class="am-mais-fechar" data-am-mais-fechar="true" aria-label="Fechar o menu">
+                    <i class="fas fa-times" aria-hidden="true"></i>
+                </button>
+            </div>
+
+            <nav class="am-menu" aria-label="Recursos e conta">
+                <ui:include src="/WEB-INF/template/menu-recursos.xhtml">
+                    <ui:param name="idPrefixo" value="amMenuMais"/>
+                    <ui:param name="comSair" value="true"/>
+                </ui:include>
+            </nav>
+        </div>
+
+        <script src="#{request.contextPath}/js/layout.js?v=105"></script>
     </h:panelGroup>
 
     <p:ajaxStatus onstart="PF('statusDialog').show()" onsuccess="PF('statusDialog').hide()" />

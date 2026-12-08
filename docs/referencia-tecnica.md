@@ -317,6 +317,17 @@ As estatísticas oficiais e o ranking são derivados da tabela `partida`. O plac
 - **Autocomplete do adversário** (`RegistroPartidaBean.completarAdversario`): ignora acento e maiúsculas ("uniao" encontra "União") e mostra primeiro os nomes que começam pelo que foi digitado, para reaproveitar o adversário existente em vez de criar outro. O registro em si continua comparando o nome só sem diferenciar maiúsculas (`nome_normalizado`).
 - **Entradas da tela:** o botão **Vínculos** na Minha Agenda, o link **Ver vínculos** na aba Partidas externas do Meu Scout e os avisos do sino.
 
+
+### 3.8. Gestão de Time (épico ARENA-35; na main pela ARENA-105)
+
+As histórias ARENA-36 a 43 foram feitas na branch `ARENA-42`, antes do mobile first, e chegaram à `main` pela ARENA-105 (merge da `ARENA-42` + telas refeitas).
+
+- **Telas:** `gestao-time.xhtml` (elenco sem parâmetro; prancheta, substituições e súmula com `?partida=<id>`, ou `?partida=<id da partida_externa>&externa=true` no jogo registrado), `partidas-gestao.xhtml`, `estatisticas-gestao.xhtml` e `estatisticas-jogador.xhtml`. Abas comuns e bloqueio em `WEB-INF/template/gestao-cabecalho.xhtml`; CSS `css/gestao-time.css` (prefixo `gt-`); arrastar e soltar em `js/gestao-time.js`.
+- **Camadas:** `AtletaClient`, `GestaoPartidaClient` e `EstatisticasGestaoTimeClient` → `AtletaController`, `GestaoPartidaController` e `EstatisticasGestaoTimeController` → `AtletaService`, `GestaoPartidaService` (+ `GestaoPartidaValidator`, `MinutosJogadosCalculator`) e `EstatisticasGestaoTimeService`.
+- **Acesso:** `GestaoTimeAuthorizationService` descobre usuário e time pelo JWT e delega o plano ao `AssinaturaService.temAcessoCompleto` (PRO ou PREMIUM pagos e Trial em vigor). Sem acesso, a API responde 403 com a mensagem de assinar ou de regularizar o pagamento; recurso de outro time responde 404. Na tela, o Bean usa `SessaoBean.acessoCompleto` só para mostrar o bloqueio. O downgrade não apaga dados.
+- **Navegação:** menu em hierarquia por plano (`WEB-INF/template/menu-recursos.xhtml`), igual na barra lateral e no painel **Mais** do celular: Recursos PRO (Gestão do Time e Desempenho), Recursos PREMIUM (Campeonatos, "Em breve") e Conta e suporte, com o estado "Ativado", "Em teste" ou "Bloqueado". Itens bloqueados aparecem sem link. "Meu Scout" abre `/ranking.xhtml?aba=scout`. Na Agenda, o jogo do app e o jogo registrado ganham "Escalação e súmula" a partir do horário de início.
+- **Regras:** súmula só para o próprio time; gols e cartões liberados com o placar informado; publicar exige placar confirmado e gols que conferem com o placar; estatísticas só de súmula publicada, de partida com placar `CONFIRMADO` e fora de `CANCELADO`/`EXPIRADO`.
+- **Jogo registrado (ARENA-105):** `gestao_partida` aponta para exatamente uma origem (`id_partida` ou `id_partida_externa`, `ck_gestao_origem`). Só o time que registrou abre a súmula; o jogo cancelado não aceita gestão. Publicar exige só o placar informado pelo próprio time (não há confirmação do adversário). Gol contra fica sem `id_adversario`. A API usa `/api/gestao-partidas/externas/{id}/...`; o histórico (`/historico`) une as duas origens numa consulta só, com a etiqueta "Registrado". As estatísticas da Gestão de Time somam os jogos registrados com placar e `cancelada_em IS NULL`; o ranking oficial continua só com `partida`. Ao corrigir o placar ou cancelar o jogo, a súmula publicada volta para `PENDENTE_CONCLUSAO` (`GestaoPartidaRepository.reabrirSumulaPublicadaDoJogoRegistrado`).
 ### 3.7. Ligas, chat, notificações e tarefas
 
 As ligas agrupam times, possuem um time administrador, convites, solicitações de entrada e chat próprio. A associação é persistida em `time_liga`. A criação inclui o administrador como membro e a remoção de membros preserva esse responsável.
@@ -390,6 +401,10 @@ Os scripts ficam em `src/main/resources/db/migration`. A árvore analisada cont�
 | `V70.2__ARENA_70_campo_taxa_opcionais_partida_externa.sql` | `nome_campo` e `valor_taxa` aceitam nulo (visitante sem dados do mandante; mandante sem campo ou taxa no cadastro) |
 | `V71.0__ARENA_71_placar_cancelamento_partida_externa.sql` | `cancelada_em` e `placar_informado_em` em `partida_externa`, com índice parcial dos jogos ativos |
 | `V73.0__ARENA_73_vinculo_adversario_externo.sql` | `codigo_convite` (com preenchimento dos existentes), `id_time_vinculado` e `vinculado_em` em `adversario_externo`; tabelas `solicitacao_vinculo`, `solicitacao_vinculo_adversario` e `reconhecimento_partida_externa` |
+| `V40__criar_estrutura_gestao_time.sql` | Gestão de Time (ARENA-37 a 43, branch ARENA-42; entrou na main pela ARENA-105 e roda em dev/prod por `out-of-order`): `atleta`, `gestao_partida`, `participacao_partida` e `evento_sumula` |
+| `V41__adicionar_indices_estatisticas_gestao_time.sql` | Índices das estatísticas da Gestão de Time |
+| `V42__adicionar_substituicoes_e_duracao_partida.sql` | `duracao_minutos` em `gestao_partida` e tabela `substituicao_partida` |
+| `V105.0__ARENA_105_sumula_partida_externa.sql` | Súmula do jogo registrado: `id_partida` opcional, `id_partida_externa` (FK, único por time), `ck_gestao_origem` (exatamente uma origem) e gol contra sem `id_adversario` |
 
 ### 4.3. Convenção das próximas migrations
 
@@ -404,6 +419,7 @@ V70.1__ARENA_70_placar_partida_externa.sql
 
 - Usar `V<numero-do-jira>.<sequencia>__ARENA_<numero-do-jira>_<descricao>.sql`.
 - Preservar versões e conteúdo dos scripts já aplicados. Acrescentar uma migration para novas alterações.
+- O padrão vale só para migrations **novas**. Uma migration que já rodou em qualquer banco, inclusive local ou vinda de branch antiga (ex.: `V40`–`V42` da Gestão de Time), mantém o nome e o conteúdo originais, mesmo fora do padrão: renomear faz o Flyway tratá-la como nova e quebra quem já a aplicou.
 - Manter cada versão única entre branches e considerar dependências entre scripts.
 - `spring.flyway.out-of-order=true` está configurado nos arquivos de aplicação e permite executar versões pendentes inferiores à maior versão aplicada.
 - Os arquivos base e dev também configuram tolerância a migrations futuras/ausentes. A propriedade legada `spring.flyway.ignore-missing-migrations` aparece nesses arquivos junto de `spring.flyway.ignore-migration-patterns`.
@@ -484,6 +500,7 @@ Os testes Java cobrem cadastro, CEP, segurança pública, planos, modalidades, b
 | --- | --- |
 | Modalidades e migration ARENA-67 | `ARENA67_TEST_DB_URL`, `ARENA67_TEST_DB_USER`, `ARENA67_TEST_DB_PASSWORD` |
 | Partidas externas ARENA-70 | `ARENA70_TEST_DB_URL`, `ARENA70_TEST_DB_USER`, `ARENA70_TEST_DB_PASSWORD` |
+| Súmula de jogo registrado ARENA-105 | `ARENA105_TEST_DB_URL`, `ARENA105_TEST_DB_USER`, `ARENA105_TEST_DB_PASSWORD` |
 
 Usar banco PostgreSQL de testes descartável. As suítes criam dados, executam migrations e incluem testes de concorrência. O usuário de conexão tem fallback `postgres` nesses testes. Sem a variável de URL correspondente, os testes condicionais daquele grupo ficam desabilitados.
 
