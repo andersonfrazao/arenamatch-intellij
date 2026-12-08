@@ -374,6 +374,12 @@
                                                      pt:data-flyer-logo="#{resource['images:logo-arena-match.png']}&amp;v=20260821-2"
                                                      pt:data-flyer-badge="#{resource['images:google-play-badge-pt-br.png']}"
                                                      styleClass="ui-button-outlined agenda-btn-convite"/>
+                                    <!-- Gestão de Time (ARENA-105): escalação e súmula do jogo registrado, a partir do início. -->
+                                    <p:button value="Escalação e súmula" outcome="/gestao-time" icon="fas fa-chalkboard"
+                                              rendered="#{evento.passouDaHora and sessaoBean.acessoCompleto}" styleClass="ui-button-outlined">
+                                        <f:param name="partida" value="#{evento.idPartidaExterna}"/>
+                                        <f:param name="externa" value="true"/>
+                                    </p:button>
                                     <p:commandButton value="Cancelar jogo" icon="fas fa-ban"
                                                      action="#{minhaAgendaBean.prepararCancelamentoManual(evento)}" process="@this"
                                                      update=":formAgenda:painelDetalhes"

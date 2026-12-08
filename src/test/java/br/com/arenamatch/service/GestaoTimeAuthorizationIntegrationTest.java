@@ -92,7 +92,8 @@ class GestaoTimeAuthorizationIntegrationTest {
         GestaoTimeAuthorizationService authorizationService =
                 new GestaoTimeAuthorizationService(usuarioRepository, timeRepository, new AssinaturaService(usuarioRepository));
         GestaoPartidaService gestaoService = new GestaoPartidaService(
-                gestaoRepository, partidaRepository, mock(br.com.arenamatch.repository.ParticipacaoPartidaRepository.class),
+                gestaoRepository, partidaRepository, mock(br.com.arenamatch.repository.PartidaExternaRepository.class),
+                mock(br.com.arenamatch.repository.ParticipacaoPartidaRepository.class),
                 atletaRepository, validator, authorizationService);
 
         ResponseStatusException erro = assertThrows(ResponseStatusException.class,

@@ -171,22 +171,40 @@ public class EstatisticasGestaoTimeService {
     private HistoricoEstatisticaJogadorDTO converterHistorico(
             ParticipacaoPartida participacao, Long timeId) {
         var gestao = participacao.getGestaoPartida();
-        var partida = gestao.getPartida();
-        boolean mandante = Objects.equals(partida.getMandante().getId(), timeId);
         List<EventoSumula> eventos = gestao.getEventos().stream()
                 .filter(item -> item.getParticipacao() != null
                         && Objects.equals(item.getParticipacao().getId(), participacao.getId()))
                 .toList();
-        return new HistoricoEstatisticaJogadorDTO(partida.getId(), partida.getDataHora(),
-                mandante ? partida.getVisitante().getNome() : partida.getMandante().getNome(),
-                mandante ? partida.getGolsMandante() : partida.getGolsVisitante(),
-                mandante ? partida.getGolsVisitante() : partida.getGolsMandante(),
+        // ARENA-105: a súmula pode ser de uma partida do app ou de um jogo registrado pelo time.
+        Long jogoId;
+        java.time.LocalDateTime dataHora;
+        String adversario;
+        Integer golsMeuTime;
+        Integer golsAdversario;
+        var externa = gestao.getPartidaExterna();
+        if (externa != null) {
+            boolean mandante = externa.getMando() == br.com.arenamatch.enums.MandoPartida.MANDANTE;
+            jogoId = externa.getId();
+            dataHora = externa.getDataHoraInicio();
+            adversario = externa.getNomeAdversario();
+            golsMeuTime = mandante ? externa.getGolsMandante() : externa.getGolsVisitante();
+            golsAdversario = mandante ? externa.getGolsVisitante() : externa.getGolsMandante();
+        } else {
+            var partida = gestao.getPartida();
+            boolean mandante = Objects.equals(partida.getMandante().getId(), timeId);
+            jogoId = partida.getId();
+            dataHora = partida.getDataHora();
+            adversario = mandante ? partida.getVisitante().getNome() : partida.getMandante().getNome();
+            golsMeuTime = mandante ? partida.getGolsMandante() : partida.getGolsVisitante();
+            golsAdversario = mandante ? partida.getGolsVisitante() : partida.getGolsMandante();
+        }
+        return new HistoricoEstatisticaJogadorDTO(jogoId, dataHora, adversario, golsMeuTime, golsAdversario,
                 participacao.getNumeroCamisa(), participacao.getPosicao(),
                 participacao.getPapel().name(),
                 eventos.stream().filter(e -> e.getTipo() == TipoEventoSumula.GOL).count(),
                 eventos.stream().filter(e -> e.getTipo() == TipoEventoSumula.CARTAO_AMARELO).count(),
                 eventos.stream().filter(e -> e.getTipo() == TipoEventoSumula.CARTAO_VERMELHO).count(),
-                minutosCalculator.calcular(gestao, participacao));
+                minutosCalculator.calcular(gestao, participacao), externa != null);
     }
 
     private Map<Long, ResumoMinutos> resumirMinutos(Long timeId, Periodo periodo) {

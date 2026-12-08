@@ -80,6 +80,7 @@
                                             <span class="gt-jogo-placar">#{jogo.golsMeuTime} × #{jogo.golsAdversario}</span>
                                         </div>
                                         <div class="gt-etiquetas">
+                                            <h:panelGroup rendered="#{jogo.externa}" styleClass="am-chip" title="Jogo registrado pelo seu time: não entra no ranking"><i class="fas fa-pen" aria-hidden="true"></i> Registrado</h:panelGroup>
                                             <span class="am-chip">#{jogo.papel}</span>
                                             <h:panelGroup rendered="#{not empty jogo.numeroCamisa}" styleClass="am-chip">Camisa #{jogo.numeroCamisa}</h:panelGroup>
                                             <h:panelGroup rendered="#{not empty jogo.posicao}" styleClass="am-chip">#{jogo.posicao}</h:panelGroup>

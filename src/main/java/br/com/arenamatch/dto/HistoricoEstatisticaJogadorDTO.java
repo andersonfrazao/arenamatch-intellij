@@ -21,4 +21,6 @@ public class HistoricoEstatisticaJogadorDTO {
     private long cartoesAmarelos;
     private long cartoesVermelhos;
     private Integer minutosJogados;
+    /** Jogo registrado pelo próprio time (ARENA-105); partidaId é o id da partida_externa. */
+    private boolean externa;
 }

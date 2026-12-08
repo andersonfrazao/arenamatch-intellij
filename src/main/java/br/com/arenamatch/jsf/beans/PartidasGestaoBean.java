@@ -65,6 +65,11 @@ public class PartidasGestaoBean implements Serializable {
     }
 
     public String getRotuloSituacaoPartida(ResumoHistoricoGestaoPartidaDTO partida) {
+        // ARENA-105: jogo registrado pelo próprio time; o placar é só dele e não entra no ranking.
+        if (partida.isExterna()) {
+            return partida.golsMandante() == null || partida.golsVisitante() == null
+                    ? "Placar pendente · Jogo registrado" : "Placar informado · Jogo registrado";
+        }
         if (partida.statusPlacar() == null) return "Placar pendente · Arena Match";
         return switch (partida.statusPlacar()) {
             case PENDENTE -> "Placar pendente · Arena Match";

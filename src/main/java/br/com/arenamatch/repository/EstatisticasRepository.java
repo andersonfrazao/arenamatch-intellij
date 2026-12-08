@@ -41,6 +41,15 @@ public interface EstatisticasRepository extends Repository<GestaoPartida, Long> 
                        AND p.status_placar = 'CONFIRMADO'
                        AND p.status NOT IN ('CANCELADO', 'EXPIRADO')
                        AND p.data_hora >= :inicio AND p.data_hora < :fim
+                    UNION ALL
+                    -- ARENA-105: jogos registrados pelo próprio time, com placar e não cancelados.
+                    SELECT CASE WHEN pe.mando = 'MANDANTE' THEN pe.gols_mandante ELSE pe.gols_visitante END,
+                           CASE WHEN pe.mando = 'MANDANTE' THEN pe.gols_visitante ELSE pe.gols_mandante END
+                      FROM partida_externa pe
+                     WHERE pe.id_time = :timeId
+                       AND pe.cancelada_em IS NULL
+                       AND pe.gols_mandante IS NOT NULL AND pe.gols_visitante IS NOT NULL
+                       AND pe.data_hora_inicio >= :inicio AND pe.data_hora_inicio < :fim
                    ) x
             """, nativeQuery = true)
     ResumoTimeProjection resumirTime(@Param("timeId") Long timeId,
@@ -55,13 +64,19 @@ public interface EstatisticasRepository extends Repository<GestaoPartida, Long> 
                    SUM(CASE WHEN es.tipo = 'CARTAO_VERMELHO' THEN 1 ELSE 0 END) AS "cartoesVermelhos"
               FROM participacao_partida pp
               JOIN gestao_partida gp ON gp.id = pp.id_gestao_partida
-              JOIN partida p ON p.id = gp.id_partida
+              LEFT JOIN partida p ON p.id = gp.id_partida
+              LEFT JOIN partida_externa pe ON pe.id = gp.id_partida_externa
               LEFT JOIN evento_sumula es ON es.id_participacao = pp.id
              WHERE gp.id_time = :timeId
                AND gp.status = 'PUBLICADO'
-               AND p.status_placar = 'CONFIRMADO'
-               AND p.status NOT IN ('CANCELADO', 'EXPIRADO')
-               AND p.data_hora >= :inicio AND p.data_hora < :fim
+               AND ((p.id IS NOT NULL
+                     AND p.status_placar = 'CONFIRMADO'
+                     AND p.status NOT IN ('CANCELADO', 'EXPIRADO')
+                     AND p.data_hora >= :inicio AND p.data_hora < :fim)
+                 OR (pe.id IS NOT NULL
+                     AND pe.cancelada_em IS NULL
+                     AND pe.gols_mandante IS NOT NULL AND pe.gols_visitante IS NOT NULL
+                     AND pe.data_hora_inicio >= :inicio AND pe.data_hora_inicio < :fim))
              GROUP BY pp.id_atleta
             """, nativeQuery = true)
     List<ResumoJogadorProjection> resumirJogadores(@Param("timeId") Long timeId,
@@ -69,12 +84,21 @@ public interface EstatisticasRepository extends Repository<GestaoPartida, Long> 
                                                    @Param("fim") LocalDateTime fim);
 
     @Query(value = """
-            SELECT DISTINCT CAST(EXTRACT(YEAR FROM p.data_hora) AS INTEGER) AS ano
-              FROM partida p
-             WHERE (p.id_mandante = :timeId OR p.id_visitante = :timeId)
-               AND p.status_placar = 'CONFIRMADO'
-               AND p.status NOT IN ('CANCELADO', 'EXPIRADO')
-             ORDER BY ano DESC
+            SELECT DISTINCT x.ano
+              FROM (
+                    SELECT CAST(EXTRACT(YEAR FROM p.data_hora) AS INTEGER) AS ano
+                      FROM partida p
+                     WHERE (p.id_mandante = :timeId OR p.id_visitante = :timeId)
+                       AND p.status_placar = 'CONFIRMADO'
+                       AND p.status NOT IN ('CANCELADO', 'EXPIRADO')
+                    UNION
+                    SELECT CAST(EXTRACT(YEAR FROM pe.data_hora_inicio) AS INTEGER)
+                      FROM partida_externa pe
+                     WHERE pe.id_time = :timeId
+                       AND pe.cancelada_em IS NULL
+                       AND pe.gols_mandante IS NOT NULL AND pe.gols_visitante IS NOT NULL
+                   ) x
+             ORDER BY x.ano DESC
             """, nativeQuery = true)
     List<Integer> listarAnosComPartidas(@Param("timeId") Long timeId);
 }

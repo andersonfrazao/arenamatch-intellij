@@ -18,7 +18,7 @@
             <h:form id="formPartidasGestao" rendered="#{sessaoBean.acessoCompleto}">
                 <p:growl id="msgs" showDetail="true" life="5000"/>
                 <h:panelGroup id="painelHistorico" layout="block" styleClass="gt-pagina">
-                    <p class="gt-texto-apagado">Partidas realizadas, rascunhos, placares pendentes e súmulas finalizadas.</p>
+                    <p class="gt-texto-apagado">Partidas do app e jogos registrados pelo seu time: rascunhos, placares pendentes e súmulas finalizadas.</p>
 
                     <ul class="gt-partidas" aria-label="Partidas do time">
                         <ui:repeat value="#{partidasGestaoBean.partidas}" var="jogo">
@@ -28,9 +28,14 @@
                                         <i class="far fa-calendar-alt" aria-hidden="true"></i>
                                         <h:outputText value="#{jogo.getDataHora()}"><f:convertDateTime type="localDateTime" pattern="dd/MM/yyyy 'às' HH:mm"/></h:outputText>
                                     </span>
-                                    <span class="am-chip gt-status #{partidasGestaoBean.getClasseStatus(jogo) eq 'published' ? 'am-chip--success' : (partidasGestaoBean.getClasseStatus(jogo) eq 'pending' ? 'am-chip--warning' : (partidasGestaoBean.getClasseStatus(jogo) eq 'draft' ? 'am-chip--info' : ''))}">
-                                        #{partidasGestaoBean.getRotuloStatus(jogo)}
-                                    </span>
+                                    <div class="gt-partida-etiquetas">
+                                        <h:panelGroup rendered="#{jogo.externa}" styleClass="am-chip gt-registrado" title="Jogo registrado pelo seu time: não entra no ranking">
+                                            <i class="fas fa-pen" aria-hidden="true"></i> Registrado
+                                        </h:panelGroup>
+                                        <span class="am-chip gt-status #{partidasGestaoBean.getClasseStatus(jogo) eq 'published' ? 'am-chip--success' : (partidasGestaoBean.getClasseStatus(jogo) eq 'pending' ? 'am-chip--warning' : (partidasGestaoBean.getClasseStatus(jogo) eq 'draft' ? 'am-chip--info' : ''))}">
+                                            #{partidasGestaoBean.getRotuloStatus(jogo)}
+                                        </span>
+                                    </div>
                                 </div>
                                 <div class="gt-confronto">
                                     <div class="gt-time">
@@ -54,6 +59,7 @@
                                 </div>
                                 <p:button value="Abrir prancheta" outcome="/gestao-time" icon="fas fa-chalkboard">
                                     <f:param name="partida" value="#{jogo.getPartidaId()}"/>
+                                    <f:param name="externa" value="true" disable="#{not jogo.externa}"/>
                                     <f:param name="origem" value="partidas"/>
                                 </p:button>
                             </li>

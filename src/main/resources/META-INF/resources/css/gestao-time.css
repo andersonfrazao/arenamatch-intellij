@@ -525,6 +525,15 @@
 
 .gt-data { color: var(--am-color-text-muted); font-size: var(--am-font-size-xs); }
 
+/* Etiquetas do cartão (Registrado e status, ARENA-105): juntas e à direita da data. */
+.gt-partida-etiquetas {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: var(--am-space-1);
+    margin-left: auto;
+}
+
 .gt-status::before {
     content: "";
     width: 7px;

@@ -61,6 +61,9 @@ public class GestaoTimeBean implements Serializable {
     private SlotTatico slotSelecionado;
     private Long atletaSelecionadoId;
     private Long partidaId;
+    /** Jogo registrado pelo próprio time (ARENA-105): partidaId é o id da partida_externa. */
+    private boolean externa;
+    private boolean retornoExterna;
     private Long versao;
     private String status;
     private LocalDateTime dataPublicacao;
@@ -73,6 +76,8 @@ public class GestaoTimeBean implements Serializable {
         carregarAtletas();
         Map<String, String> parametros = FacesContext.getCurrentInstance().getExternalContext().getRequestParameterMap();
         String id = parametros.get("partida");
+        externa = "true".equals(parametros.get("externa"));
+        retornoExterna = "true".equals(parametros.get("retornoExterna"));
         if (id != null && !id.isBlank()) {
             try { partidaId = Long.valueOf(id); carregarPartida(); }
             catch (NumberFormatException e) { erro("Partida informada é inválida."); }
@@ -169,8 +174,8 @@ public class GestaoTimeBean implements Serializable {
         if (partidaId == null) { erro("Abra uma partida pela Agenda para informar as estatísticas."); return; }
         try {
             GestaoPartidaRequestDTO request = montarRequest(publicar);
-            GestaoPartidaDTO resposta = publicar ? gestaoClient.publicar(partidaId, request)
-                    : gestaoClient.salvar(partidaId, request);
+            GestaoPartidaDTO resposta = publicar ? gestaoClient.publicar(partidaId, externa, request)
+                    : gestaoClient.salvar(partidaId, externa, request);
             aplicar(resposta);
             info(publicar ? "Estatísticas publicadas com sucesso." : "Rascunho salvo com sucesso.");
         } catch (Exception e) { erro(mensagem(e, "Não foi possível salvar as estatísticas.")); }
@@ -222,9 +227,9 @@ public class GestaoTimeBean implements Serializable {
 
     private void carregarPartida() {
         try {
-            disponibilidade = gestaoClient.disponibilidade(partidaId);
+            disponibilidade = gestaoClient.disponibilidade(partidaId, externa);
             if (disponibilidade.acessoPro()) {
-                GestaoPartidaDTO dto = gestaoClient.buscar(partidaId);
+                GestaoPartidaDTO dto = gestaoClient.buscar(partidaId, externa);
                 if (dto != null) aplicar(dto);
             }
         } catch (Exception e) { erro(mensagem(e, "Não foi possível carregar a gestão da partida.")); }

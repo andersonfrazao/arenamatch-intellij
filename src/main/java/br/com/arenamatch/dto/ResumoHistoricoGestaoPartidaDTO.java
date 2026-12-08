@@ -1,5 +1,6 @@
 package br.com.arenamatch.dto;
 
+import br.com.arenamatch.enums.OrigemPartida;
 import br.com.arenamatch.enums.StatusGestaoPartida;
 import br.com.arenamatch.enums.StatusPartida;
 import br.com.arenamatch.enums.StatusPlacar;
@@ -19,13 +20,15 @@ public final class ResumoHistoricoGestaoPartidaDTO {
     private final StatusGestaoPartida statusGestao;
     private final StatusPartida statusPartida;
     private final StatusPlacar statusPlacar;
+    /** MATCH: partida do app (partidaId = partida.id). MANUAL: jogo registrado (partidaId = partida_externa.id). */
+    private final OrigemPartida origem;
 
     public ResumoHistoricoGestaoPartidaDTO(Long partidaId, LocalDateTime dataHora,
                                            String nomeTimeMandante, String escudoTimeMandante,
                                            String nomeTimeVisitante, String escudoTimeVisitante,
                                            Integer golsMandante, Integer golsVisitante,
                                            StatusGestaoPartida statusGestao, StatusPartida statusPartida,
-                                           StatusPlacar statusPlacar) {
+                                           StatusPlacar statusPlacar, OrigemPartida origem) {
         this.partidaId = partidaId;
         this.dataHora = dataHora;
         this.nomeTimeMandante = nomeTimeMandante;
@@ -37,6 +40,7 @@ public final class ResumoHistoricoGestaoPartidaDTO {
         this.statusGestao = statusGestao;
         this.statusPartida = statusPartida;
         this.statusPlacar = statusPlacar;
+        this.origem = origem == null ? OrigemPartida.MATCH : origem;
     }
 
     public Long getPartidaId() { return partidaId; }
@@ -50,6 +54,10 @@ public final class ResumoHistoricoGestaoPartidaDTO {
     public StatusGestaoPartida getStatusGestao() { return statusGestao; }
     public StatusPartida getStatusPartida() { return statusPartida; }
     public StatusPlacar getStatusPlacar() { return statusPlacar; }
+    public OrigemPartida getOrigem() { return origem; }
+    /** Jogo registrado pelo próprio time (ARENA-105). */
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    public boolean isExterna() { return origem == OrigemPartida.MANUAL; }
 
     // Preserva o contrato usado pelos consumidores Java quando este DTO era um record.
     public Long partidaId() { return partidaId; }
@@ -63,4 +71,5 @@ public final class ResumoHistoricoGestaoPartidaDTO {
     public StatusGestaoPartida statusGestao() { return statusGestao; }
     public StatusPartida statusPartida() { return statusPartida; }
     public StatusPlacar statusPlacar() { return statusPlacar; }
+    public OrigemPartida origem() { return origem; }
 }

@@ -17,15 +17,21 @@ public interface ParticipacaoPartidaRepository extends JpaRepository<Participaca
     @Query("""
             SELECT pp FROM ParticipacaoPartida pp
             JOIN pp.gestaoPartida gp
-            JOIN gp.partida p
+            LEFT JOIN gp.partida p
+            LEFT JOIN gp.partidaExterna pe
             WHERE pp.atleta.id = :atletaId
               AND gp.time.id = :timeId
               AND gp.status = br.com.arenamatch.enums.StatusGestaoPartida.PUBLICADO
-              AND p.statusPlacar = br.com.arenamatch.enums.StatusPlacar.CONFIRMADO
-              AND p.status NOT IN (br.com.arenamatch.enums.StatusPartida.CANCELADO,
-                                   br.com.arenamatch.enums.StatusPartida.EXPIRADO)
-              AND p.dataHora >= :inicio AND p.dataHora < :fim
-            ORDER BY p.dataHora DESC, p.id DESC
+              AND ((p.id IS NOT NULL
+                    AND p.statusPlacar = br.com.arenamatch.enums.StatusPlacar.CONFIRMADO
+                    AND p.status NOT IN (br.com.arenamatch.enums.StatusPartida.CANCELADO,
+                                         br.com.arenamatch.enums.StatusPartida.EXPIRADO)
+                    AND p.dataHora >= :inicio AND p.dataHora < :fim)
+                OR (pe.id IS NOT NULL
+                    AND pe.canceladaEm IS NULL
+                    AND pe.golsMandante IS NOT NULL AND pe.golsVisitante IS NOT NULL
+                    AND pe.dataHoraInicio >= :inicio AND pe.dataHoraInicio < :fim))
+            ORDER BY COALESCE(p.dataHora, pe.dataHoraInicio) DESC, gp.id DESC
             """)
     Page<ParticipacaoPartida> buscarHistoricoEstatistico(
             @Param("timeId") Long timeId, @Param("atletaId") Long atletaId,
@@ -35,13 +41,19 @@ public interface ParticipacaoPartidaRepository extends JpaRepository<Participaca
     @Query("""
             SELECT pp FROM ParticipacaoPartida pp
             JOIN pp.gestaoPartida gp
-            JOIN gp.partida p
+            LEFT JOIN gp.partida p
+            LEFT JOIN gp.partidaExterna pe
             WHERE gp.time.id = :timeId
               AND gp.status = br.com.arenamatch.enums.StatusGestaoPartida.PUBLICADO
-              AND p.statusPlacar = br.com.arenamatch.enums.StatusPlacar.CONFIRMADO
-              AND p.status NOT IN (br.com.arenamatch.enums.StatusPartida.CANCELADO,
-                                   br.com.arenamatch.enums.StatusPartida.EXPIRADO)
-              AND p.dataHora >= :inicio AND p.dataHora < :fim
+              AND ((p.id IS NOT NULL
+                    AND p.statusPlacar = br.com.arenamatch.enums.StatusPlacar.CONFIRMADO
+                    AND p.status NOT IN (br.com.arenamatch.enums.StatusPartida.CANCELADO,
+                                         br.com.arenamatch.enums.StatusPartida.EXPIRADO)
+                    AND p.dataHora >= :inicio AND p.dataHora < :fim)
+                OR (pe.id IS NOT NULL
+                    AND pe.canceladaEm IS NULL
+                    AND pe.golsMandante IS NOT NULL AND pe.golsVisitante IS NOT NULL
+                    AND pe.dataHoraInicio >= :inicio AND pe.dataHoraInicio < :fim))
             """)
     List<ParticipacaoPartida> buscarParticipacoesEstatisticas(
             @Param("timeId") Long timeId, @Param("inicio") LocalDateTime inicio,

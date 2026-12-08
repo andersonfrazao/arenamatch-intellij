@@ -5,6 +5,7 @@ import br.com.arenamatch.enums.StatusGestaoPartida;
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.FetchType;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
@@ -37,9 +38,15 @@ public class GestaoPartida {
     @SequenceGenerator(name = "seq_gestao_partida_gen", sequenceName = "seq_gestao_partida", allocationSize = 1)
     private Long id;
 
-    @ManyToOne(optional = false)
-    @JoinColumn(name = "id_partida", nullable = false)
+    /** Partida do app. Vazia quando a gestão é de um jogo registrado (ARENA-105): sempre uma das duas. */
+    @ManyToOne
+    @JoinColumn(name = "id_partida")
     private Partida partida;
+
+    /** Jogo registrado pelo próprio time (ARENA-105). Nunca entra no ranking oficial. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "id_partida_externa")
+    private PartidaExterna partidaExterna;
 
     @ManyToOne(optional = false)
     @JoinColumn(name = "id_time", nullable = false)

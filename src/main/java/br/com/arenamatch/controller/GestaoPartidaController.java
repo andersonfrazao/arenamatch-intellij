@@ -56,4 +56,32 @@ public class GestaoPartidaController {
             @RequestBody GestaoPartidaRequestDTO request) {
         return ResponseEntity.ok(service.publicar(partidaId, request));
     }
+
+    // ----- Jogo registrado pelo próprio time (partida_externa, ARENA-105) -----
+
+    @GetMapping("/externas/{partidaExternaId}/disponibilidade")
+    public ResponseEntity<DisponibilidadeGestaoPartidaDTO> consultarDisponibilidadeExterna(
+            @PathVariable Long partidaExternaId) {
+        return ResponseEntity.ok(service.consultarDisponibilidade(partidaExternaId, true));
+    }
+
+    @GetMapping("/externas/{partidaExternaId}")
+    public ResponseEntity<GestaoPartidaDTO> buscarExterna(@PathVariable Long partidaExternaId) {
+        GestaoPartidaDTO gestao = service.buscar(partidaExternaId, true);
+        return gestao == null ? ResponseEntity.noContent().build() : ResponseEntity.ok(gestao);
+    }
+
+    @PutMapping("/externas/{partidaExternaId}/rascunho")
+    public ResponseEntity<GestaoPartidaDTO> salvarRascunhoExterna(
+            @PathVariable Long partidaExternaId,
+            @RequestBody GestaoPartidaRequestDTO request) {
+        return ResponseEntity.ok(service.salvarRascunho(partidaExternaId, true, request));
+    }
+
+    @PostMapping("/externas/{partidaExternaId}/publicar")
+    public ResponseEntity<GestaoPartidaDTO> publicarExterna(
+            @PathVariable Long partidaExternaId,
+            @RequestBody GestaoPartidaRequestDTO request) {
+        return ResponseEntity.ok(service.publicar(partidaExternaId, true, request));
+    }
 }

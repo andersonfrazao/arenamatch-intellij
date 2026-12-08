@@ -4,7 +4,9 @@ import br.com.arenamatch.dto.GestaoPartidaRequestDTO;
 import br.com.arenamatch.dto.GestaoPartidaRequestDTO.EventoRequestDTO;
 import br.com.arenamatch.dto.GestaoPartidaRequestDTO.ParticipacaoRequestDTO;
 import br.com.arenamatch.entity.Partida;
+import br.com.arenamatch.entity.PartidaExterna;
 import br.com.arenamatch.entity.Time;
+import br.com.arenamatch.enums.MandoPartida;
 import br.com.arenamatch.enums.PapelParticipacao;
 import br.com.arenamatch.enums.StatusPartida;
 import br.com.arenamatch.enums.StatusPlacar;
@@ -135,12 +137,64 @@ public class GestaoPartidaValidator {
             falha(HttpStatus.CONFLICT, "A sumula so pode ser publicada com o placar confirmado.");
         }
 
-        int golsRegistrados = (int) lista(request.eventos()).stream()
-                .filter(evento -> evento.tipo() == TipoEventoSumula.GOL)
-                .count();
         Integer golsDoTime = Objects.equals(partida.getMandante().getId(), time.getId())
                 ? partida.getGolsMandante()
                 : partida.getGolsVisitante();
+        validarGolsDoTime(golsDoTime, request);
+    }
+
+    // ----- Jogo registrado pelo próprio time (partida_externa, ARENA-105) -----
+
+    public void validarJogoRegistradoEditavel(PartidaExterna jogo, Time time, LocalDateTime agora) {
+        if (!pertenceAoJogoRegistrado(jogo, time)) {
+            falha(HttpStatus.FORBIDDEN, "O jogo nao pertence ao time autenticado.");
+        }
+        if (!estadoPermiteGestao(jogo)) {
+            falha(HttpStatus.CONFLICT, "Este jogo foi cancelado e nao permite gestao.");
+        }
+        if (!estaLiberado(jogo, agora)) {
+            falha(HttpStatus.CONFLICT, "A prancheta sera liberada no horario marcado do jogo.");
+        }
+    }
+
+    /** Sem confirmação do adversário: basta o placar informado pelo próprio time. */
+    public void validarPublicacaoJogoRegistrado(PartidaExterna jogo, GestaoPartidaRequestDTO request) {
+        validarRascunho(request);
+        if (lista(request.participacoes()).isEmpty()) {
+            falha(HttpStatus.CONFLICT, "Informe ao menos um atleta participante antes de publicar.");
+        }
+        if (!placarInformado(jogo)) {
+            falha(HttpStatus.CONFLICT, "Informe o placar do jogo na Agenda antes de publicar a sumula.");
+        }
+        validarGolsDoTime(golsDoTime(jogo), request);
+    }
+
+    public boolean pertenceAoJogoRegistrado(PartidaExterna jogo, Time time) {
+        return jogo != null && time != null && jogo.getTime() != null
+                && Objects.equals(jogo.getTime().getId(), time.getId());
+    }
+
+    public boolean estadoPermiteGestao(PartidaExterna jogo) {
+        return jogo != null && jogo.getCanceladaEm() == null;
+    }
+
+    public boolean estaLiberado(PartidaExterna jogo, LocalDateTime agora) {
+        boolean horarioAtingido = jogo.getDataHoraInicio() != null && !agora.isBefore(jogo.getDataHoraInicio());
+        return horarioAtingido || placarInformado(jogo);
+    }
+
+    public boolean placarInformado(PartidaExterna jogo) {
+        return jogo.getGolsMandante() != null && jogo.getGolsVisitante() != null;
+    }
+
+    public Integer golsDoTime(PartidaExterna jogo) {
+        return jogo.getMando() == MandoPartida.MANDANTE ? jogo.getGolsMandante() : jogo.getGolsVisitante();
+    }
+
+    private void validarGolsDoTime(Integer golsDoTime, GestaoPartidaRequestDTO request) {
+        int golsRegistrados = (int) lista(request.eventos()).stream()
+                .filter(evento -> evento.tipo() == TipoEventoSumula.GOL)
+                .count();
         if (golsDoTime == null || golsRegistrados > golsDoTime) {
             falha(HttpStatus.CONFLICT,
                     "A quantidade de gols atribuida aos jogadores nao pode exceder o placar do time.");

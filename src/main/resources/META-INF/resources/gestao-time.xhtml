@@ -32,6 +32,7 @@
                             <p:button rendered="#{not empty gestaoTimeBean.retornoPartidaId}" value="Voltar à escalação"
                                       outcome="/gestao-time" icon="fas fa-arrow-left" styleClass="ui-button-outlined ui-button-secondary">
                                 <f:param name="partida" value="#{gestaoTimeBean.retornoPartidaId}"/>
+                                <f:param name="externa" value="#{gestaoTimeBean.retornoExterna}" disable="#{not gestaoTimeBean.retornoExterna}"/>
                                 <f:param name="origem" value="#{gestaoTimeBean.retornoOrigem}"/>
                             </p:button>
                             <p:commandButton value="Adicionar jogador" icon="fas fa-user-plus"
@@ -99,7 +100,7 @@
                         <section class="am-card am-stack" aria-labelledby="gtPartidaTitulo">
                             <div class="gt-cabecalho-secao">
                                 <div>
-                                    <span id="gtPartidaTitulo" class="gt-rotulo">Partida selecionada</span>
+                                    <span id="gtPartidaTitulo" class="gt-rotulo">#{gestaoTimeBean.externa ? "Jogo registrado" : "Partida selecionada"}</span>
                                     <span class="gt-placar"><i class="fas fa-futbol" aria-hidden="true"></i>#{gestaoTimeBean.resumoPlacar}</span>
                                 </div>
                                 <span class="am-chip #{gestaoTimeBean.status eq 'PUBLICADO' ? 'am-chip--success' : (gestaoTimeBean.status eq 'PENDENTE_CONCLUSAO' ? 'am-chip--warning' : 'am-chip--info')}">
@@ -119,6 +120,7 @@
                                           icon="fas fa-arrow-left" styleClass="ui-button-outlined ui-button-secondary"/>
                                 <p:button value="Gerenciar elenco" outcome="/gestao-time" icon="fas fa-users-cog" styleClass="ui-button-outlined">
                                     <f:param name="retornoPartida" value="#{gestaoTimeBean.partidaId}"/>
+                                    <f:param name="retornoExterna" value="true" disable="#{not gestaoTimeBean.externa}"/>
                                     <f:param name="retornoOrigem" value="#{gestaoTimeBean.origem}"/>
                                 </p:button>
                                 <p:commandButton value="Adicionar jogador" icon="fas fa-user-plus" type="button" onclick="PF('dlgNovoAtleta').show()"
@@ -396,7 +398,8 @@
                             <div class="am-alert #{gestaoTimeBean.placarInformado ? '' : 'am-alert--warning'} gt-conferencia">
                                 <h:panelGroup rendered="#{not gestaoTimeBean.placarInformado}">
                                     <i class="fas fa-clock" aria-hidden="true"></i>
-                                    A escalação já pode ser salva. Gols e cartões são liberados quando o placar for informado; finalizar exige o placar confirmado.
+                                    <h:outputText rendered="#{not gestaoTimeBean.externa}" value="A escalação já pode ser salva. Gols e cartões são liberados quando o placar for informado; finalizar exige o placar confirmado."/>
+                                    <h:outputText rendered="#{gestaoTimeBean.externa}" value="A escalação já pode ser salva. Gols e cartões são liberados quando você informar o placar do jogo na Agenda."/>
                                 </h:panelGroup>
                                 <h:panelGroup rendered="#{gestaoTimeBean.placarInformado}">
                                     <i class="fas fa-clipboard-check" aria-hidden="true"></i>
