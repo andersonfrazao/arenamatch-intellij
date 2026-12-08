@@ -80,6 +80,7 @@ public class SessaoBean implements Serializable {
             case TRIAL -> "Período de teste";
             case PRO -> "Pró";
             case BASICO -> "Básico";
+            case PREMIUM -> "Premium";
         };
     }
 
@@ -140,6 +141,7 @@ public class SessaoBean implements Serializable {
             case TRIAL -> "trial";
             case PRO -> "pro";
             case BASICO -> "basico";
+            case PREMIUM -> "premium";
         };
     }
 
