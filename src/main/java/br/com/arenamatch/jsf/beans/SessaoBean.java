@@ -153,6 +153,25 @@ public class SessaoBean implements Serializable {
         };
     }
 
+    /**
+     * Etiqueta de "Recursos PRO" no menu (ARENA-105): ATIVADO, EM_TESTE ou BLOQUEADO.
+     * Só apresentação; a autorização real é feita no backend (AssinaturaService).
+     */
+    public String getEstadoRecursosPro() {
+        if (!isAcessoCompleto()) {
+            return "BLOQUEADO";
+        }
+        boolean admin = Perfil.ADMIN.equals(usuarioLogado.getPerfil());
+        return !admin && usuarioLogado.getPlanoAssinatura() == PlanoAssinatura.TRIAL ? "EM_TESTE" : "ATIVADO";
+    }
+
+    /** Etiqueta de "Recursos PREMIUM" no menu: plano PREMIUM com pagamento em dia. */
+    public boolean isPremiumAtivo() {
+        return usuarioLogado != null
+                && usuarioLogado.getPlanoAssinatura() == PlanoAssinatura.PREMIUM
+                && usuarioLogado.getStatusPagamento() == StatusPagamento.PAGO;
+    }
+
     public boolean isAcessoCompleto() {
         atualizarTrialLocalSeExpirado();
 

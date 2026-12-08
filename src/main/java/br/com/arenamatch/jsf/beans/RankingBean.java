@@ -60,6 +60,11 @@ public class RankingBean implements Serializable {
         } else {
             this.ranking = List.of();
         }
+        // Link "Meu Scout" do menu (ARENA-105): /ranking.xhtml?aba=scout abre direto nessa aba.
+        jakarta.faces.context.FacesContext contexto = jakarta.faces.context.FacesContext.getCurrentInstance();
+        if (contexto != null && "scout".equals(contexto.getExternalContext().getRequestParameterMap().get("aba"))) {
+            exibirScout();
+        }
     }
 
     // ARENA-99: abre na modalidade do time. Com o padrão fixo (Futebol de Campo), um time só de
