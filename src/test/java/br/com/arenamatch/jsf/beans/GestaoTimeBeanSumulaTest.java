@@ -11,6 +11,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class GestaoTimeBeanSumulaTest {
@@ -44,8 +45,21 @@ class GestaoTimeBeanSumulaTest {
                 true, true, true, true, true, true, null,
                 "Meu time", 2, 0, "Adversário", 2, "Disponível"));
 
-        assertTrue(bean.isGolsConferem());
-        assertEquals("1 de 2 gol(s) atribuído(s) aos jogadores. A diferença pode ficar sem autor individual.",
+        assertTrue(bean.isGolsConferem(), "gol sem autor não impede a publicação");
+        assertEquals("am-alert--danger", bean.getClasseConferenciaGols(), "faltando gol: vermelho");
+        assertEquals("fa-circle-xmark", bean.getIconeConferenciaGols());
+        assertEquals("1 de 2 gol(s) atribuído(s) aos jogadores. 1 gol(s) ainda sem autor: dá para publicar assim,"
+                + " mas eles não contam para nenhum jogador.", bean.getResumoConferenciaGols());
+
+        linha.setGols(2);
+        assertEquals("am-alert--success", bean.getClasseConferenciaGols());
+        assertEquals("fa-circle-check", bean.getIconeConferenciaGols());
+        assertEquals("Todos os 2 gol(s) do time foram atribuídos aos jogadores.", bean.getResumoConferenciaGols());
+
+        linha.setGols(3);
+        assertFalse(bean.isGolsConferem());
+        assertEquals("am-alert--danger", bean.getClasseConferenciaGols());
+        assertEquals("3 gol(s) atribuído(s), mas o placar do time tem 2. Corrija os gols dos jogadores para publicar.",
                 bean.getResumoConferenciaGols());
     }
 }

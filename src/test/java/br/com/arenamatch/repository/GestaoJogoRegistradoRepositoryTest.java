@@ -160,6 +160,40 @@ class GestaoJogoRegistradoRepositoryTest {
     }
 
     @Test
+    void salvarDeNovoUmaSumulaComSubstituicaoRegravaAsTrocas() {
+        Time meuTime = criarTimePro();
+        autenticar(meuTime);
+        Atleta titular = atleta(meuTime);
+        Atleta reserva = atleta(meuTime);
+        PartidaExterna jogo = jogoRegistrado(meuTime, LocalDate.now().minusDays(1).atTime(12, 0),
+                MandoPartida.MANDANTE, 1, 0);
+        em.flush();
+
+        var primeira = gestaoService.salvarRascunho(jogo.getId(), true, requestComTroca(null, titular, reserva));
+        em.flush();
+        // O segundo salvamento (rascunho de novo ou publicação) apaga e recria escalação e trocas.
+        var segunda = gestaoService.salvarRascunho(jogo.getId(), true, requestComTroca(primeira.versao(), titular, reserva));
+        em.flush();
+        em.clear();
+
+        assertEquals(1, segunda.substituicoes().size());
+        assertEquals(reserva.getId(), segunda.substituicoes().get(0).atletaEntrouId());
+        GestaoPartida gravada = gestoes.findByPartidaExternaIdAndTimeId(jogo.getId(), meuTime.getId()).orElseThrow();
+        assertEquals(2, gravada.getParticipacoes().size());
+        assertEquals(1, gravada.getSubstituicoes().size());
+    }
+
+    private GestaoPartidaRequestDTO requestComTroca(Long versao, Atleta titular, Atleta reserva) {
+        return new GestaoPartidaRequestDTO(versao, EtapaGestaoPartida.OCORRENCIAS, "3-5-2", null, 90,
+                List.of(new GestaoPartidaRequestDTO.ParticipacaoRequestDTO(
+                                titular.getId(), PapelParticipacao.TITULAR, 9, "Atacante", "ATA", null, null, 0),
+                        new GestaoPartidaRequestDTO.ParticipacaoRequestDTO(
+                                reserva.getId(), PapelParticipacao.RESERVA, 10, null, null, null, null, 1)),
+                List.of(), List.of(new GestaoPartidaRequestDTO.SubstituicaoRequestDTO(
+                        titular.getId(), reserva.getId(), 30, 0)));
+    }
+
+    @Test
     void bancoExigeExatamenteUmaOrigemNaGestao() {
         Time meuTime = criarTimePro();
         GestaoPartida semOrigem = new GestaoPartida();

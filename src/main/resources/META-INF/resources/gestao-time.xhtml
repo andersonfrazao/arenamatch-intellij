@@ -158,22 +158,35 @@
                                 </div>
                             </div>
 
-                            <div class="gt-alternar" role="group" aria-label="Visão da prancheta">
-                                <p:commandButton value="Escalação inicial" icon="fas fa-clipboard-list" action="#{gestaoTimeBean.exibirEscalacaoInicial}"
+                            <!-- Só depois da primeira troca: antes disso o início do jogo é igual ao que está em campo. -->
+                            <h:panelGroup rendered="#{not empty gestaoTimeBean.substituicoes}" layout="block" styleClass="gt-alternar"
+                                          pt:role="group" pt:aria-label="Visão da prancheta">
+                                <p:commandButton value="Início do jogo" icon="fas fa-clipboard-list" action="#{gestaoTimeBean.exibirEscalacaoInicial}"
                                                  process="@this" update=":formGestao:painelPartida"
-                                                 styleClass="#{gestaoTimeBean.visaoInicial ? '' : 'ui-button-outlined'}"/>
-                                <p:commandButton value="Situação atual" icon="fas fa-futbol" action="#{gestaoTimeBean.exibirSituacaoAtual}"
+                                                 styleClass="#{gestaoTimeBean.visaoInicialAtiva ? '' : 'ui-button-outlined'}"/>
+                                <p:commandButton value="Em campo agora" icon="fas fa-futbol" action="#{gestaoTimeBean.exibirSituacaoAtual}"
                                                  process="@this" update=":formGestao:painelPartida"
-                                                 styleClass="#{gestaoTimeBean.visaoInicial ? 'ui-button-outlined' : ''}"/>
-                            </div>
+                                                 styleClass="#{gestaoTimeBean.visaoInicialAtiva ? 'ui-button-outlined' : ''}"/>
+                            </h:panelGroup>
+                            <h:panelGroup rendered="#{gestaoTimeBean.visaoInicialAtiva}" layout="block" styleClass="am-alert gt-aviso-prancheta" pt:role="status">
+                                <i class="fas fa-eye" aria-hidden="true"></i>
+                                <span>Somente leitura: mostra quem começou o jogo. Para editar, volte para <strong>Em campo agora</strong>.</span>
+                            </h:panelGroup>
 
                             <div class="am-stack">
                                 <div class="am-actions">
-                                    <p:commandButton value="Registrar substituição" icon="fas fa-right-left" type="button" onclick="PF('dlgSubstituicao').show()"
-                                                     disabled="#{not gestaoTimeBean.editavel or empty gestaoTimeBean.titularesAtuais or empty gestaoTimeBean.reservas}"
+                                    <!-- O modal fica fora da prancheta: é renderizado de novo ao abrir, com quem está em campo e no banco agora. -->
+                                    <p:commandButton value="Registrar substituição" icon="fas fa-right-left" action="#{gestaoTimeBean.prepararSubstituicao}"
+                                                     process="@this" update=":formGestao:dlgSubstituicao" oncomplete="PF('dlgSubstituicao').show()"
+                                                     disabled="#{not gestaoTimeBean.editavel or not gestaoTimeBean.substituicaoPossivel}"
                                                      styleClass="ui-button-success"/>
                                 </div>
-                                <p class="gt-texto-apagado">Opcional: as trocas preservam a escalação inicial e calculam o tempo jogado.</p>
+                                <h:panelGroup rendered="#{gestaoTimeBean.editavel and not gestaoTimeBean.substituicaoPossivel}" styleClass="gt-texto-apagado" layout="block">
+                                    <i class="fas fa-circle-info" aria-hidden="true"></i>
+                                    Para registrar uma troca, coloque jogadores em campo e ao menos um como reserva.
+                                </h:panelGroup>
+                                <h:panelGroup rendered="#{empty gestaoTimeBean.substituicoes}" styleClass="gt-texto-apagado" layout="block">Opcional: as trocas calculam o tempo jogado de cada atleta.</h:panelGroup>
+                                <h:panelGroup rendered="#{not empty gestaoTimeBean.substituicoes}" styleClass="gt-texto-apagado" layout="block">Com trocas registradas, a escalação do início fica travada. Para mudar posições, remova as substituições.</h:panelGroup>
                                 <h:panelGroup rendered="#{not empty gestaoTimeBean.substituicoes}" layout="block" styleClass="gt-substituicoes">
                                     <ui:repeat value="#{gestaoTimeBean.substituicoes}" var="troca">
                                         <div class="gt-substituicao">
@@ -347,8 +360,8 @@
                             </div>
 
                             <div class="gt-participantes">
-                                <ui:repeat value="#{gestaoTimeBean.escalacao}" var="linha">
-                                    <h:panelGroup rendered="#{not empty linha.papel}" layout="block" styleClass="gt-participante">
+                                <ui:repeat value="#{gestaoTimeBean.participantesSumula}" var="linha">
+                                    <h:panelGroup layout="block" styleClass="gt-participante">
                                         <div class="gt-participante-nome">
                                             <strong>#{linha.atleta.nome}</strong>
                                             <span class="gt-papel">#{linha.papel}</span>
@@ -368,7 +381,8 @@
                                             <label class="gt-campo-numero">Gols
                                                 <p:inputNumber value="#{linha.gols}" minValue="0" decimalPlaces="0"
                                                                disabled="#{not gestaoTimeBean.editavel or not gestaoTimeBean.placarInformado}">
-                                                    <p:ajax event="change" process="@this" global="false"/>
+                                                    <p:ajax event="change" process="@this" global="false"
+                                                            update=":formGestao:conferenciaGols :formGestao:botaoPublicar"/>
                                                 </p:inputNumber>
                                             </label>
                                             <label class="gt-campo-numero">Amarelos
@@ -391,10 +405,10 @@
                                 </h:panelGroup>
                             </div>
 
-                            <div class="am-alert #{gestaoTimeBean.golsConferem ? 'am-alert--success' : 'am-alert--danger'} gt-conferencia" role="status">
-                                <i class="fas #{gestaoTimeBean.golsConferem ? 'fa-check-circle' : 'fa-exclamation-triangle'}" aria-hidden="true"></i>
+                            <h:panelGroup id="conferenciaGols" layout="block" styleClass="am-alert #{gestaoTimeBean.classeConferenciaGols} gt-conferencia" pt:role="status">
+                                <i class="fas #{gestaoTimeBean.iconeConferenciaGols}" aria-hidden="true"></i>
                                 <span>#{gestaoTimeBean.resumoConferenciaGols}</span>
-                            </div>
+                            </h:panelGroup>
                             <div class="am-alert #{gestaoTimeBean.placarInformado ? '' : 'am-alert--warning'} gt-conferencia">
                                 <h:panelGroup rendered="#{not gestaoTimeBean.placarInformado}">
                                     <i class="fas fa-clock" aria-hidden="true"></i>
@@ -411,7 +425,7 @@
                                 <p:commandButton value="Salvar rascunho" icon="fas fa-save" action="#{gestaoTimeBean.salvarRascunho}"
                                                  process=":formGestao:painelPartida" update=":formGestao:painelPartida :formGestao:msgs"
                                                  styleClass="ui-button-outlined" disabled="#{not gestaoTimeBean.editavel}"/>
-                                <p:commandButton value="#{gestaoTimeBean.sumulaPublicada ? 'Corrigir súmula' : 'Finalizar súmula'}"
+                                <p:commandButton id="botaoPublicar" value="#{gestaoTimeBean.sumulaPublicada ? 'Corrigir súmula' : 'Finalizar súmula'}"
                                                  icon="fas #{gestaoTimeBean.sumulaPublicada ? 'fa-pen-to-square' : 'fa-check'}"
                                                  action="#{gestaoTimeBean.publicar}"
                                                  onclick="return confirm('#{gestaoTimeBean.sumulaPublicada ? 'Confirma a correção da súmula publicada?' : 'Confirma a publicação da súmula?'}')"

@@ -276,10 +276,13 @@ public class GestaoPartidaService {
         gestao.setAlteradoPor(contexto.usuario());
 
         Map<Long, Atleta> atletas = carregarAtletas(contexto.time(), request);
-        // Remove primeiro os eventos e participações anteriores. Isso também garante
-        // que uma gestão nova já tenha identidade antes de receber seus dependentes.
+        // Remove os dependentes anteriores em duas etapas: primeiro trocas e eventos, que apontam para
+        // as participações, e só depois as participações. No mesmo flush o Hibernate apagaria antes as
+        // participações e recusaria a troca antiga ("not-null property references a null or transient
+        // value"). O primeiro flush também dá identidade a uma gestão nova antes dos dependentes.
         gestao.substituirSubstituicoes(List.of());
         gestao.substituirEventos(List.of());
+        gestaoPartidaRepository.saveAndFlush(gestao);
         gestao.substituirParticipacoes(List.of());
         gestaoPartidaRepository.saveAndFlush(gestao);
 

@@ -21,6 +21,7 @@ import java.math.BigDecimal;
 import java.text.Normalizer;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
@@ -295,11 +296,41 @@ public class GestaoTimeBean implements Serializable {
         return disponibilidade != null && disponibilidade.golsDoTime() != null
                 && getTotalGolsSumula() <= disponibilidade.golsDoTime();
     }
+    /** Gols da súmula comparados ao placar do time: SEM_PLACAR, COMPLETO, FALTANDO ou EXCEDENTE. */
+    public String getSituacaoGols() {
+        if (disponibilidade == null || disponibilidade.golsDoTime() == null) return "SEM_PLACAR";
+        int atribuidos = getTotalGolsSumula();
+        int doTime = disponibilidade.golsDoTime();
+        if (atribuidos == doTime) return "COMPLETO";
+        return atribuidos < doTime ? "FALTANDO" : "EXCEDENTE";
+    }
+    public String getClasseConferenciaGols() {
+        return switch (getSituacaoGols()) {
+            case "COMPLETO" -> "am-alert--success";
+            case "SEM_PLACAR" -> "am-alert--warning";
+            default -> "am-alert--danger";
+        };
+    }
+    public String getIconeConferenciaGols() {
+        return switch (getSituacaoGols()) {
+            case "COMPLETO" -> "fa-circle-check";
+            case "SEM_PLACAR" -> "fa-clock";
+            default -> "fa-circle-xmark";
+        };
+    }
     public String getResumoConferenciaGols() {
-        if (disponibilidade == null || disponibilidade.golsDoTime() == null)
+        if ("SEM_PLACAR".equals(getSituacaoGols()))
             return "O placar do time ainda não está disponível para conferência.";
-        return getTotalGolsSumula() + " de " + disponibilidade.golsDoTime()
-                + " gol(s) atribuído(s) aos jogadores. A diferença pode ficar sem autor individual.";
+        int atribuidos = getTotalGolsSumula();
+        int doTime = disponibilidade.golsDoTime();
+        return switch (getSituacaoGols()) {
+            case "COMPLETO" -> doTime == 0 ? "O time não marcou gols nesta partida."
+                    : "Todos os " + doTime + " gol(s) do time foram atribuídos aos jogadores.";
+            case "FALTANDO" -> atribuidos + " de " + doTime + " gol(s) atribuído(s) aos jogadores. "
+                    + (doTime - atribuidos) + " gol(s) ainda sem autor: dá para publicar assim, mas eles não contam para nenhum jogador.";
+            default -> atribuidos + " gol(s) atribuído(s), mas o placar do time tem " + doTime
+                    + ". Corrija os gols dos jogadores para publicar.";
+        };
     }
     public boolean isSumulaPublicada() { return "PUBLICADO".equals(status); }
 
@@ -353,13 +384,13 @@ public class GestaoTimeBean implements Serializable {
 
     public LinhaAtleta getOcupante(SlotTatico slot) {
         return escalacao.stream().filter(l -> slot.id().equals(
-                visaoInicial ? l.getSlotTaticoInicial() : l.getSlotTatico())).findFirst().orElse(null);
+                isVisaoInicialAtiva() ? l.getSlotTaticoInicial() : l.getSlotTatico())).findFirst().orElse(null);
     }
 
     public void selecionarAtleta(LinhaAtleta linha) { atletaSelecionadoId = linha.getAtleta().getId(); }
 
     public void abrirSeletorPosicao(SlotTatico slot) {
-        if (slot == null || visaoInicial || !substituicoes.isEmpty()) return;
+        if (slot == null || isVisaoInicialAtiva() || !substituicoes.isEmpty()) return;
         slotSelecionado = slot;
         atletaSelecionadoId = null;
     }
@@ -394,7 +425,7 @@ public class GestaoTimeBean implements Serializable {
     }
 
     public void clicarSlot(SlotTatico slot) {
-        if (visaoInicial) return;
+        if (isVisaoInicialAtiva()) return;
         LinhaAtleta ocupante = getOcupante(slot);
         if (atletaSelecionadoId == null) {
             if (ocupante != null) atletaSelecionadoId = ocupante.getAtleta().getId();
@@ -484,10 +515,63 @@ public class GestaoTimeBean implements Serializable {
     }
 
     public List<LinhaAtleta> getDisponiveis() { return escalacao.stream().filter(l -> l.getPapel() == null).toList(); }
+    /**
+     * Ordem da súmula igual à do campo: de cima para baixo e da esquerda para a direita (ataque, meio,
+     * defesa e goleiro). Depois quem saiu numa troca, na posição em que começou, e por último os
+     * reservas que não entraram, por nome.
+     */
+    public List<LinhaAtleta> getParticipantesSumula() {
+        Comparator<BigDecimal> coordenada = Comparator.nullsLast(Comparator.naturalOrder());
+        return escalacao.stream().filter(l -> l.getPapel() != null)
+                .sorted(Comparator.comparingInt(this::grupoSumula)
+                        .thenComparing(this::coordenadaYNoCampo, coordenada)
+                        .thenComparing(this::coordenadaXNoCampo, coordenada)
+                        .thenComparing(l -> l.getAtleta().getNome(), String.CASE_INSENSITIVE_ORDER))
+                .toList();
+    }
+
+    private int grupoSumula(LinhaAtleta linha) {
+        if (linha.getPapel() == PapelParticipacao.TITULAR) return 0;
+        return saiuNumaTroca(linha) ? 1 : 2;
+    }
+
+    private boolean saiuNumaTroca(LinhaAtleta linha) {
+        return !substituicoes.isEmpty() && linha.getPapelInicial() == PapelParticipacao.TITULAR;
+    }
+
+    private BigDecimal coordenadaYNoCampo(LinhaAtleta linha) {
+        if (linha.getPapel() == PapelParticipacao.TITULAR) return linha.getCoordenadaY();
+        return saiuNumaTroca(linha) ? linha.getCoordenadaYInicial() : null;
+    }
+
+    private BigDecimal coordenadaXNoCampo(LinhaAtleta linha) {
+        if (linha.getPapel() == PapelParticipacao.TITULAR) return linha.getCoordenadaX();
+        return saiuNumaTroca(linha) ? linha.getCoordenadaXInicial() : null;
+    }
+
     public List<LinhaAtleta> getReservas() { return escalacao.stream().filter(l -> l.getPapel() == PapelParticipacao.RESERVA).toList(); }
     public int getTotalParticipantes() { return (int) escalacao.stream().filter(l -> l.getPapel() != null).count(); }
 
-    public boolean isEdicaoPranchetaPermitida() { return isEditavel() && !visaoInicial; }
+    public boolean isEdicaoPranchetaPermitida() { return isEditavel() && !isVisaoInicialAtiva(); }
+
+    /**
+     * "Início do jogo" só existe depois da primeira substituição. Antes disso, a escalação inicial é a
+     * própria situação atual (inclusive o que ainda não foi salvo), e a alternância nem aparece.
+     */
+    public boolean isVisaoInicialAtiva() { return visaoInicial && !substituicoes.isEmpty(); }
+
+    /** Há em campo e no banco para trocar: sem isso o botão de substituição fica desabilitado. */
+    public boolean isSubstituicaoPossivel() { return !getTitularesAtuais().isEmpty() && !getReservas().isEmpty(); }
+
+    /**
+     * Abre o modal de substituição com as listas atuais: todos que estão em campo podem sair e
+     * todos os reservas podem entrar. O modal fica fora da prancheta e precisa ser renderizado de novo.
+     */
+    public void prepararSubstituicao() {
+        atletaSaiuId = null;
+        atletaEntrouId = null;
+        minutoSubstituicao = null;
+    }
 
     public List<LinhaAtleta> getTitularesAtuais() {
         return escalacao.stream().filter(l -> l.getPapel() == PapelParticipacao.TITULAR).toList();
@@ -602,8 +686,12 @@ public class GestaoTimeBean implements Serializable {
                 && !re.getResponseBodyAsString().isBlank()) return re.getResponseBodyAsString();
         return padrao;
     }
-    private void info(String m) { FacesContext.getCurrentInstance().addMessage(null, new FacesMessage(FacesMessage.SEVERITY_INFO, m, null)); }
-    private void erro(String m) { FacesContext.getCurrentInstance().addMessage(null, new FacesMessage(FacesMessage.SEVERITY_ERROR, m, null)); }
+    private void info(String m) { mensagem(FacesMessage.SEVERITY_INFO, m); }
+    private void erro(String m) { mensagem(FacesMessage.SEVERITY_ERROR, m); }
+    private void mensagem(FacesMessage.Severity severidade, String m) {
+        FacesContext contexto = FacesContext.getCurrentInstance();
+        if (contexto != null) contexto.addMessage(null, new FacesMessage(severidade, m, null));
+    }
 
     @Getter @Setter
     public static class LinhaAtleta implements Serializable {
