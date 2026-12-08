@@ -1,0 +1,566 @@
+<ui:composition xmlns="http://www.w3.org/1999/xhtml"
+                xmlns:h="jakarta.faces.html"
+                xmlns:f="jakarta.faces.core"
+                xmlns:p="http://primefaces.org/ui"
+                xmlns:ui="jakarta.faces.facelets"
+                xmlns:pt="jakarta.faces.passthrough"
+                template="/WEB-INF/template/layout.xhtml">
+
+    <ui:define name="tituloPagina">#{empty gestaoTimeBean.partidaId ? 'Jogadores' : 'Escalação e súmula'}</ui:define>
+    <ui:define name="subtituloPagina">#{empty gestaoTimeBean.partidaId ? 'Elenco permanente do seu time' : 'Prancheta, substituições, gols e cartões da partida'}</ui:define>
+
+    <ui:define name="conteudo">
+        <!-- Gestão de Time: jogadores, prancheta e súmula (ARENA-37 a 43; mobile first na ARENA-105). -->
+        <div class="gt-pagina">
+            <ui:include src="/WEB-INF/template/gestao-cabecalho.xhtml">
+                <ui:param name="aba" value="#{empty gestaoTimeBean.partidaId ? 'jogadores' : 'partidas'}"/>
+            </ui:include>
+
+            <h:form id="formGestao" rendered="#{sessaoBean.acessoCompleto}" styleClass="gt-pagina">
+                <p:growl id="msgs" showDetail="true" life="5000"/>
+                <p:remoteCommand name="moverAtletaPrancheta" action="#{gestaoTimeBean.moverAtletaArrastado}"
+                                 process="@this" update=":formGestao:painelPartida :formGestao:msgs"/>
+
+                <!-- ============ ELENCO (sem partida) ============ -->
+                <h:panelGroup rendered="#{empty gestaoTimeBean.partidaId}" layout="block" styleClass="am-card am-stack">
+                    <div class="gt-cabecalho-secao">
+                        <div>
+                            <span class="gt-rotulo">Elenco</span>
+                            <p class="gt-texto-apagado">Nome é obrigatório e apelido é opcional. Camisa e posição são informadas em cada jogo.</p>
+                        </div>
+                        <div class="am-actions am-actions--inline">
+                            <p:button rendered="#{not empty gestaoTimeBean.retornoPartidaId}" value="Voltar à escalação"
+                                      outcome="/gestao-time" icon="fas fa-arrow-left" styleClass="ui-button-outlined ui-button-secondary">
+                                <f:param name="partida" value="#{gestaoTimeBean.retornoPartidaId}"/>
+                                <f:param name="externa" value="#{gestaoTimeBean.retornoExterna}" disable="#{not gestaoTimeBean.retornoExterna}"/>
+                                <f:param name="origem" value="#{gestaoTimeBean.retornoOrigem}"/>
+                            </p:button>
+                            <p:commandButton value="Adicionar jogador" icon="fas fa-user-plus"
+                                             action="#{gestaoTimeBean.novoAtleta}" process="@this"
+                                             update=":formGestao:dlgAtletaElenco" oncomplete="PF('dlgAtletaElenco').show()"/>
+                        </div>
+                    </div>
+
+                    <div class="gt-filtros">
+                        <div class="am-field">
+                            <p:outputLabel for="filtroAtleta" value="Buscar jogador" styleClass="am-sr-only"/>
+                            <span class="ui-input-icon-left">
+                                <i class="fas fa-search" aria-hidden="true"></i>
+                                <p:inputText id="filtroAtleta" value="#{gestaoTimeBean.filtroAtleta}" placeholder="Buscar por nome ou apelido">
+                                    <p:ajax event="keyup" delay="300" process="@this" update=":formGestao:listaElenco" global="false"/>
+                                </p:inputText>
+                            </span>
+                        </div>
+                        <div class="am-field">
+                            <p:outputLabel for="filtroSituacao" value="Situação" styleClass="am-sr-only"/>
+                            <p:selectOneMenu id="filtroSituacao" value="#{gestaoTimeBean.filtroSituacao}">
+                                <f:selectItem itemLabel="Todos os jogadores" itemValue="#{null}"/>
+                                <f:selectItem itemLabel="Ativos" itemValue="ATIVO"/>
+                                <f:selectItem itemLabel="Inativos" itemValue="INATIVO"/>
+                                <p:ajax process="@this" update=":formGestao:listaElenco"/>
+                            </p:selectOneMenu>
+                        </div>
+                    </div>
+
+                    <h:panelGroup id="listaElenco" layout="block">
+                        <ul class="gt-elenco" aria-label="Jogadores do elenco">
+                            <ui:repeat value="#{gestaoTimeBean.atletasFiltrados}" var="atleta">
+                                <li class="gt-elenco-item">
+                                    <span class="gt-avatar" aria-hidden="true"><i class="fas fa-user"></i></span>
+                                    <div class="gt-elenco-nome">
+                                        <strong>#{atleta.nome}</strong>
+                                        <h:panelGroup rendered="#{not empty atleta.apelido}" styleClass="gt-texto-apagado">#{atleta.apelido}</h:panelGroup>
+                                    </div>
+                                    <span class="am-chip #{atleta.situacao eq 'ATIVO' ? 'am-chip--success' : ''}">#{atleta.situacao eq 'ATIVO' ? 'Ativo' : 'Inativo'}</span>
+                                    <div class="gt-elenco-acoes">
+                                        <p:commandButton icon="fas fa-pen" title="Editar #{atleta.nome}" pt:aria-label="Editar #{atleta.nome}"
+                                                         action="#{gestaoTimeBean.editarAtleta(atleta)}" process="@this"
+                                                         update=":formGestao:dlgAtletaElenco" oncomplete="PF('dlgAtletaElenco').show()"
+                                                         styleClass="ui-button-outlined ui-button-secondary"/>
+                                        <p:commandButton value="#{atleta.situacao eq 'ATIVO' ? 'Inativar' : 'Ativar'}"
+                                                         icon="fas #{atleta.situacao eq 'ATIVO' ? 'fa-user-slash' : 'fa-user-check'}"
+                                                         action="#{gestaoTimeBean.alternarSituacao(atleta)}"
+                                                         onclick="return confirm('Confirma a alteração da situação deste jogador?')"
+                                                         process="@this" update=":formGestao"
+                                                         styleClass="ui-button-outlined #{atleta.situacao eq 'ATIVO' ? 'ui-button-secondary' : 'ui-button-success'}"/>
+                                    </div>
+                                </li>
+                            </ui:repeat>
+                        </ul>
+                        <h:panelGroup rendered="#{empty gestaoTimeBean.atletasFiltrados}" layout="block" styleClass="am-empty">
+                            Nenhum jogador encontrado. Use "Adicionar jogador" para montar o elenco.
+                        </h:panelGroup>
+                    </h:panelGroup>
+                </h:panelGroup>
+
+                <!-- ============ PARTIDA SELECIONADA ============ -->
+                <h:panelGroup id="painelPartida" layout="block" styleClass="gt-pagina">
+                    <h:panelGroup rendered="#{not empty gestaoTimeBean.partidaId and gestaoTimeBean.acessoPro}" layout="block" styleClass="gt-pagina">
+
+                        <section class="am-card am-stack" aria-labelledby="gtPartidaTitulo">
+                            <div class="gt-cabecalho-secao">
+                                <div>
+                                    <span id="gtPartidaTitulo" class="gt-rotulo">#{gestaoTimeBean.externa ? "Jogo registrado" : "Partida selecionada"}</span>
+                                    <span class="gt-placar"><i class="fas fa-futbol" aria-hidden="true"></i>#{gestaoTimeBean.resumoPlacar}</span>
+                                </div>
+                                <span class="am-chip #{gestaoTimeBean.status eq 'PUBLICADO' ? 'am-chip--success' : (gestaoTimeBean.status eq 'PENDENTE_CONCLUSAO' ? 'am-chip--warning' : 'am-chip--info')}">
+                                    #{gestaoTimeBean.status eq 'PUBLICADO' ? 'Súmula publicada' : (gestaoTimeBean.status eq 'PENDENTE_CONCLUSAO' ? 'Pendente' : 'Rascunho')}
+                                </span>
+                            </div>
+                            <p class="gt-texto-apagado">#{gestaoTimeBean.mensagemDisponibilidade}</p>
+                            <h:panelGroup rendered="#{gestaoTimeBean.sumulaPublicada}" layout="block" styleClass="gt-texto-apagado">
+                                <i class="fas fa-history" aria-hidden="true"></i>
+                                Última publicação por #{gestaoTimeBean.publicadoPor} em
+                                <h:outputText value="#{gestaoTimeBean.dataPublicacao}"><f:convertDateTime type="localDateTime" pattern="dd/MM/yyyy HH:mm"/></h:outputText>
+                            </h:panelGroup>
+                            <div class="am-actions">
+                                <p:button rendered="#{gestaoTimeBean.origem eq 'partidas'}" value="Voltar às partidas" outcome="/partidas-gestao"
+                                          icon="fas fa-arrow-left" styleClass="ui-button-outlined ui-button-secondary"/>
+                                <p:button rendered="#{gestaoTimeBean.origem ne 'partidas'}" value="Voltar à Agenda" outcome="/minha-agenda"
+                                          icon="fas fa-arrow-left" styleClass="ui-button-outlined ui-button-secondary"/>
+                                <p:button value="Gerenciar elenco" outcome="/gestao-time" icon="fas fa-users-cog" styleClass="ui-button-outlined">
+                                    <f:param name="retornoPartida" value="#{gestaoTimeBean.partidaId}"/>
+                                    <f:param name="retornoExterna" value="true" disable="#{not gestaoTimeBean.externa}"/>
+                                    <f:param name="retornoOrigem" value="#{gestaoTimeBean.origem}"/>
+                                </p:button>
+                                <p:commandButton value="Adicionar jogador" icon="fas fa-user-plus" type="button" onclick="PF('dlgNovoAtleta').show()"
+                                                 styleClass="ui-button-success ui-button-outlined" disabled="#{not gestaoTimeBean.editavel}"/>
+                            </div>
+                        </section>
+
+                        <section class="am-card am-stack" aria-labelledby="gtPranchetaTitulo">
+                            <h2 id="gtPranchetaTitulo" class="gt-titulo-secao">Escalação e prancheta</h2>
+
+                            <div class="gt-campos">
+                                <div class="am-field">
+                                    <p:outputLabel for="formacao" value="Formação inicial" styleClass="am-field-label"/>
+                                    <p:selectOneMenu id="formacao" value="#{gestaoTimeBean.formacao}" disabled="#{not gestaoTimeBean.edicaoPranchetaPermitida}">
+                                        <f:selectItem itemLabel="3-5-2" itemValue="3-5-2"/>
+                                        <f:selectItem itemLabel="4-4-2" itemValue="4-4-2"/>
+                                        <f:selectItem itemLabel="4-3-3" itemValue="4-3-3"/>
+                                        <f:selectItem itemLabel="Personalizada" itemValue="PERSONALIZADA"/>
+                                        <p:ajax listener="#{gestaoTimeBean.alterarFormacao}" process="@this" update=":formGestao:painelPartida"/>
+                                    </p:selectOneMenu>
+                                </div>
+                                <div class="am-field">
+                                    <p:outputLabel for="formacaoPersonalizada" value="Formação personalizada" styleClass="am-field-label"/>
+                                    <p:inputText id="formacaoPersonalizada" value="#{gestaoTimeBean.formacaoPersonalizada}" placeholder="Ex.: 2-3-1"
+                                                 disabled="#{gestaoTimeBean.formacao ne 'PERSONALIZADA' or not gestaoTimeBean.edicaoPranchetaPermitida}">
+                                        <p:ajax event="blur" listener="#{gestaoTimeBean.alterarFormacao}" process="@this" update=":formGestao:painelPartida"/>
+                                    </p:inputText>
+                                </div>
+                                <div class="am-field">
+                                    <p:outputLabel for="duracao" value="Duração em minutos (opcional)" styleClass="am-field-label"/>
+                                    <p:inputNumber id="duracao" value="#{gestaoTimeBean.duracaoMinutos}" minValue="1" maxValue="300" decimalPlaces="0"
+                                                   placeholder="Ex.: 90" disabled="#{not gestaoTimeBean.editavel}" inputStyleClass="gt-campo-cheio">
+                                        <p:ajax event="change" process="@this" global="false"/>
+                                    </p:inputNumber>
+                                </div>
+                            </div>
+
+                            <!-- Só depois da primeira troca: antes disso o início do jogo é igual ao que está em campo. -->
+                            <h:panelGroup rendered="#{not empty gestaoTimeBean.substituicoes}" layout="block" styleClass="gt-alternar"
+                                          pt:role="group" pt:aria-label="Visão da prancheta">
+                                <p:commandButton value="Início do jogo" icon="fas fa-clipboard-list" action="#{gestaoTimeBean.exibirEscalacaoInicial}"
+                                                 process="@this" update=":formGestao:painelPartida"
+                                                 styleClass="#{gestaoTimeBean.visaoInicialAtiva ? '' : 'ui-button-outlined'}"/>
+                                <p:commandButton value="Em campo agora" icon="fas fa-futbol" action="#{gestaoTimeBean.exibirSituacaoAtual}"
+                                                 process="@this" update=":formGestao:painelPartida"
+                                                 styleClass="#{gestaoTimeBean.visaoInicialAtiva ? 'ui-button-outlined' : ''}"/>
+                            </h:panelGroup>
+                            <h:panelGroup rendered="#{gestaoTimeBean.visaoInicialAtiva}" layout="block" styleClass="am-alert gt-aviso-prancheta" pt:role="status">
+                                <i class="fas fa-eye" aria-hidden="true"></i>
+                                <span>Somente leitura: mostra quem começou o jogo. Para editar, volte para <strong>Em campo agora</strong>.</span>
+                            </h:panelGroup>
+
+                            <div class="am-stack">
+                                <div class="am-actions">
+                                    <!-- O modal fica fora da prancheta: é renderizado de novo ao abrir, com quem está em campo e no banco agora. -->
+                                    <p:commandButton value="Registrar substituição" icon="fas fa-right-left" action="#{gestaoTimeBean.prepararSubstituicao}"
+                                                     process="@this" update=":formGestao:dlgSubstituicao" oncomplete="PF('dlgSubstituicao').show()"
+                                                     disabled="#{not gestaoTimeBean.editavel or not gestaoTimeBean.substituicaoPossivel}"
+                                                     styleClass="ui-button-success"/>
+                                </div>
+                                <h:panelGroup rendered="#{gestaoTimeBean.editavel and not gestaoTimeBean.substituicaoPossivel}" styleClass="gt-texto-apagado" layout="block">
+                                    <i class="fas fa-circle-info" aria-hidden="true"></i>
+                                    Para registrar uma troca, coloque jogadores em campo e ao menos um como reserva.
+                                </h:panelGroup>
+                                <h:panelGroup rendered="#{empty gestaoTimeBean.substituicoes}" styleClass="gt-texto-apagado" layout="block">Opcional: as trocas calculam o tempo jogado de cada atleta.</h:panelGroup>
+                                <h:panelGroup rendered="#{not empty gestaoTimeBean.substituicoes}" styleClass="gt-texto-apagado" layout="block">Com trocas registradas, a escalação do início fica travada. Para mudar posições, remova as substituições.</h:panelGroup>
+                                <h:panelGroup rendered="#{not empty gestaoTimeBean.substituicoes}" layout="block" styleClass="gt-substituicoes">
+                                    <ui:repeat value="#{gestaoTimeBean.substituicoes}" var="troca">
+                                        <div class="gt-substituicao">
+                                            <span class="gt-substituicao-texto">
+                                                <strong>#{troca.ordem + 1}ª troca</strong> · #{troca.nomeAtletaSaiu}
+                                                <i class="fas fa-arrow-right" aria-label="sai, entra"></i> #{troca.nomeAtletaEntrou}
+                                            </span>
+                                            <label class="am-field">
+                                                <span class="am-field-label">Minuto (opcional)</span>
+                                                <p:inputNumber value="#{troca.minuto}" minValue="0" maxValue="300" decimalPlaces="0" disabled="#{not gestaoTimeBean.editavel}">
+                                                    <p:ajax event="change" process="@this" global="false"/>
+                                                </p:inputNumber>
+                                            </label>
+                                            <p:commandButton icon="fas fa-trash" title="Excluir substituição" pt:aria-label="Excluir a #{troca.ordem + 1}ª troca"
+                                                             action="#{gestaoTimeBean.removerSubstituicao(troca)}" process="@this"
+                                                             update=":formGestao:painelPartida :formGestao:msgs"
+                                                             styleClass="ui-button-danger ui-button-outlined" disabled="#{not gestaoTimeBean.editavel}"/>
+                                        </div>
+                                    </ui:repeat>
+                                </h:panelGroup>
+                            </div>
+
+                            <div class="gt-area-trabalho">
+                                <div class="gt-campo-moldura">
+                                    <div class="gt-campo" role="group" aria-label="Campo com as posições da formação">
+                                        <ui:repeat value="#{gestaoTimeBean.slotsFormacao}" var="slot">
+                                            <!-- Posição vazia, com jogador selecionado: coloca o selecionado aqui. -->
+                                            <h:panelGroup rendered="#{empty gestaoTimeBean.getOcupante(slot) and gestaoTimeBean.atletaSelecionado}">
+                                                <p:commandLink action="#{gestaoTimeBean.clicarSlot(slot)}" process="@this" update=":formGestao:painelPartida"
+                                                               styleClass="gt-slot" style="left:#{slot.x()}%;top:#{slot.y()}%"
+                                                               disabled="#{not gestaoTimeBean.editavel}" pt:aria-label="Colocar o jogador selecionado em #{slot.rotulo()}"
+                                                               pt:ondragover="event.preventDefault()" pt:ondrop="amDropAtleta(event, '#{slot.id()}')">
+                                                    <i class="fas fa-plus" aria-hidden="true"></i><small>#{slot.rotulo()}</small>
+                                                </p:commandLink>
+                                            </h:panelGroup>
+                                            <!-- Posição vazia, sem seleção: abre a lista para escolher o jogador. -->
+                                            <h:panelGroup rendered="#{empty gestaoTimeBean.getOcupante(slot) and not gestaoTimeBean.atletaSelecionado}">
+                                                <p:commandLink action="#{gestaoTimeBean.abrirSeletorPosicao(slot)}" process="@this"
+                                                               update=":formGestao:dlgSeletorPosicao" oncomplete="PF('dlgSeletorPosicao').show()"
+                                                               styleClass="gt-slot" style="left:#{slot.x()}%;top:#{slot.y()}%"
+                                                               disabled="#{not gestaoTimeBean.edicaoPranchetaPermitida or not empty gestaoTimeBean.substituicoes}"
+                                                               pt:aria-label="Escolher jogador para #{slot.rotulo()}"
+                                                               pt:ondragover="event.preventDefault()" pt:ondrop="amDropAtleta(event, '#{slot.id()}')">
+                                                    <i class="fas fa-plus" aria-hidden="true"></i><small>#{slot.rotulo()}</small>
+                                                </p:commandLink>
+                                            </h:panelGroup>
+                                            <!-- Posição ocupada, com jogador selecionado: troca ou seleciona. -->
+                                            <h:panelGroup rendered="#{not empty gestaoTimeBean.getOcupante(slot) and gestaoTimeBean.atletaSelecionado}">
+                                                <p:commandLink action="#{gestaoTimeBean.clicarSlot(slot)}" process="@this" update=":formGestao:painelPartida"
+                                                               styleClass="gt-slot gt-slot--ocupado #{gestaoTimeBean.atletaSelecionadoId eq gestaoTimeBean.getOcupante(slot).atleta.id ? 'gt-slot--selecionado' : ''}"
+                                                               style="left:#{slot.x()}%;top:#{slot.y()}%" disabled="#{not gestaoTimeBean.editavel}"
+                                                               pt:draggable="true" pt:ondragstart="amDragAtleta(event, #{gestaoTimeBean.getOcupante(slot).atleta.id})"
+                                                               pt:ondragover="event.preventDefault()" pt:ondrop="amDropAtleta(event, '#{slot.id()}')">
+                                                    <span class="gt-camisa">#{empty gestaoTimeBean.getOcupante(slot).numeroCamisa ? '–' : gestaoTimeBean.getOcupante(slot).numeroCamisa}</span>
+                                                    <strong>#{empty gestaoTimeBean.getOcupante(slot).atleta.apelido ? gestaoTimeBean.getOcupante(slot).atleta.nome : gestaoTimeBean.getOcupante(slot).atleta.apelido}</strong>
+                                                </p:commandLink>
+                                            </h:panelGroup>
+                                            <!-- Posição ocupada, sem seleção e sem substituições: troca o jogador da posição. -->
+                                            <h:panelGroup rendered="#{not empty gestaoTimeBean.getOcupante(slot) and not gestaoTimeBean.atletaSelecionado and empty gestaoTimeBean.substituicoes}">
+                                                <p:commandLink action="#{gestaoTimeBean.abrirSeletorPosicao(slot)}" process="@this"
+                                                               update=":formGestao:dlgSeletorPosicao" oncomplete="PF('dlgSeletorPosicao').show()"
+                                                               styleClass="gt-slot gt-slot--ocupado" style="left:#{slot.x()}%;top:#{slot.y()}%"
+                                                               disabled="#{not gestaoTimeBean.edicaoPranchetaPermitida}"
+                                                               pt:draggable="true" pt:ondragstart="amDragAtleta(event, #{gestaoTimeBean.getOcupante(slot).atleta.id})">
+                                                    <span class="gt-camisa">#{empty gestaoTimeBean.getOcupante(slot).numeroCamisa ? '–' : gestaoTimeBean.getOcupante(slot).numeroCamisa}</span>
+                                                    <strong>#{empty gestaoTimeBean.getOcupante(slot).atleta.apelido ? gestaoTimeBean.getOcupante(slot).atleta.nome : gestaoTimeBean.getOcupante(slot).atleta.apelido}</strong>
+                                                </p:commandLink>
+                                            </h:panelGroup>
+                                            <!-- Posição ocupada, com substituições: registra a troca a partir do titular. -->
+                                            <h:panelGroup rendered="#{not empty gestaoTimeBean.getOcupante(slot) and not gestaoTimeBean.atletaSelecionado and not empty gestaoTimeBean.substituicoes}">
+                                                <p:commandLink action="#{gestaoTimeBean.prepararSubstituicaoPeloSlot(slot)}" process="@this"
+                                                               update=":formGestao:dlgSubstituicao :formGestao:msgs"
+                                                               oncomplete="if (!args.validationFailed) PF('dlgSubstituicao').show()"
+                                                               styleClass="gt-slot gt-slot--ocupado" style="left:#{slot.x()}%;top:#{slot.y()}%"
+                                                               disabled="#{not gestaoTimeBean.editavel}">
+                                                    <span class="gt-camisa">#{empty gestaoTimeBean.getOcupante(slot).numeroCamisa ? '–' : gestaoTimeBean.getOcupante(slot).numeroCamisa}</span>
+                                                    <strong>#{empty gestaoTimeBean.getOcupante(slot).atleta.apelido ? gestaoTimeBean.getOcupante(slot).atleta.nome : gestaoTimeBean.getOcupante(slot).atleta.apelido}</strong>
+                                                </p:commandLink>
+                                            </h:panelGroup>
+                                        </ui:repeat>
+                                    </div>
+                                    <p class="gt-dica"><i class="fas fa-hand-pointer" aria-hidden="true"></i> Toque no jogador e depois na posição. No computador, também dá para arrastar.</p>
+                                </div>
+
+                                <div class="am-stack">
+                                    <div class="gt-listas-abas" role="group" aria-label="Lista exibida">
+                                        <p:commandButton value="Disponíveis (#{gestaoTimeBean.disponiveis.size()})" action="#{gestaoTimeBean.exibirDisponiveis}"
+                                                         process="@this" update=":formGestao:painelPartida"
+                                                         styleClass="#{gestaoTimeBean.abaJogadoresMobile eq 'DISPONIVEIS' ? '' : 'ui-button-outlined'}"/>
+                                        <p:commandButton value="Reservas (#{gestaoTimeBean.reservas.size()})" action="#{gestaoTimeBean.exibirReservas}"
+                                                         process="@this" update=":formGestao:painelPartida"
+                                                         styleClass="#{gestaoTimeBean.abaJogadoresMobile eq 'RESERVAS' ? '' : 'ui-button-outlined'}"/>
+                                    </div>
+                                    <div class="gt-listas">
+                                        <div class="gt-lista #{gestaoTimeBean.abaJogadoresMobile eq 'DISPONIVEIS' ? 'gt-lista--ativa' : ''}">
+                                            <h3>Disponíveis <span>#{gestaoTimeBean.disponiveis.size()}</span></h3>
+                                            <p:commandLink action="#{gestaoTimeBean.moverSelecionadoParaDisponiveis}" process="@this" update=":formGestao:painelPartida"
+                                                           disabled="#{not gestaoTimeBean.atletaSelecionado or not gestaoTimeBean.editavel}" styleClass="gt-destino">
+                                                <i class="fas fa-arrow-down" aria-hidden="true"></i><span>Mover selecionado para Disponíveis</span>
+                                            </p:commandLink>
+                                            <div class="gt-jogadores">
+                                                <ui:repeat value="#{gestaoTimeBean.disponiveis}" var="linha">
+                                                    <p:commandLink action="#{gestaoTimeBean.selecionarAtleta(linha)}" process="@this" update=":formGestao:painelPartida"
+                                                                   styleClass="gt-jogador #{gestaoTimeBean.atletaSelecionadoId eq linha.atleta.id ? 'gt-jogador--selecionado' : ''}"
+                                                                   pt:draggable="true" pt:ondragstart="amDragAtleta(event, #{linha.atleta.id})">
+                                                        <span class="gt-avatar" aria-hidden="true"><i class="fas fa-user"></i></span>
+                                                        <span class="gt-jogador-nome">
+                                                            <strong>#{empty linha.atleta.apelido ? linha.atleta.nome : linha.atleta.apelido}</strong>
+                                                            <small>#{linha.atleta.nome}</small>
+                                                        </span>
+                                                        <i class="fas fa-chevron-right" aria-hidden="true"></i>
+                                                    </p:commandLink>
+                                                </ui:repeat>
+                                                <h:panelGroup rendered="#{empty gestaoTimeBean.disponiveis}" styleClass="gt-vazio">Todos foram relacionados.</h:panelGroup>
+                                            </div>
+                                        </div>
+                                        <div class="gt-lista #{gestaoTimeBean.abaJogadoresMobile eq 'RESERVAS' ? 'gt-lista--ativa' : ''}"
+                                             ondragover="event.preventDefault()" ondrop="amDropAtleta(event, 'RESERVA')">
+                                            <h3>Reservas <span>#{gestaoTimeBean.reservas.size()}</span></h3>
+                                            <p:commandLink action="#{gestaoTimeBean.moverSelecionadoParaReservas}" process="@this" update=":formGestao:painelPartida"
+                                                           disabled="#{not gestaoTimeBean.atletaSelecionado or not gestaoTimeBean.editavel}" styleClass="gt-destino">
+                                                <i class="fas fa-arrow-down" aria-hidden="true"></i><span>Mover selecionado para Reservas</span>
+                                            </p:commandLink>
+                                            <div class="gt-jogadores">
+                                                <ui:repeat value="#{gestaoTimeBean.reservas}" var="linha">
+                                                    <p:commandLink action="#{gestaoTimeBean.selecionarAtleta(linha)}" process="@this" update=":formGestao:painelPartida"
+                                                                   styleClass="gt-jogador #{gestaoTimeBean.atletaSelecionadoId eq linha.atleta.id ? 'gt-jogador--selecionado' : ''}"
+                                                                   pt:draggable="true" pt:ondragstart="amDragAtleta(event, #{linha.atleta.id})">
+                                                        <span class="gt-avatar" aria-hidden="true"><i class="fas fa-chair"></i></span>
+                                                        <span class="gt-jogador-nome">
+                                                            <strong>#{empty linha.atleta.apelido ? linha.atleta.nome : linha.atleta.apelido}</strong>
+                                                            <small>Reserva</small>
+                                                        </span>
+                                                        <i class="fas fa-arrows-alt" aria-hidden="true"></i>
+                                                    </p:commandLink>
+                                                </ui:repeat>
+                                                <h:panelGroup rendered="#{empty gestaoTimeBean.reservas}" styleClass="gt-vazio">Nenhum reserva.</h:panelGroup>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                        </section>
+
+                            <!-- Celular: ações para o jogador selecionado, acima da barra inferior. -->
+                            <h:panelGroup rendered="#{gestaoTimeBean.atletaSelecionado and gestaoTimeBean.edicaoPranchetaPermitida}" layout="block"
+                                          styleClass="gt-selecao" pt:role="region" pt:aria-label="Jogador selecionado">
+                                <div class="gt-selecao-topo">
+                                    <span>Selecionado: #{gestaoTimeBean.nomeAtletaSelecionado}</span>
+                                    <p:commandButton icon="fas fa-times" title="Cancelar seleção" pt:aria-label="Cancelar seleção"
+                                                     action="#{gestaoTimeBean.cancelarSelecaoAtleta}" process="@this" update=":formGestao:painelPartida"
+                                                     styleClass="ui-button-secondary ui-button-outlined"/>
+                                </div>
+                                <p:commandButton rendered="#{not gestaoTimeBean.selecionadoNoCampo}" value="Colocar no campo" icon="fas fa-futbol"
+                                                 type="button" onclick="amIrParaCampo()"/>
+                                <p:commandButton rendered="#{not gestaoTimeBean.selecionadoDisponivel}" value="Disponíveis" icon="fas fa-users"
+                                                 action="#{gestaoTimeBean.moverSelecionadoParaDisponiveis}" process="@this" update=":formGestao:painelPartida"
+                                                 styleClass="ui-button-outlined"/>
+                                <p:commandButton rendered="#{not gestaoTimeBean.selecionadoNaReserva}" value="Reserva" icon="fas fa-chair"
+                                                 action="#{gestaoTimeBean.moverSelecionadoParaReservas}" process="@this" update=":formGestao:painelPartida"
+                                                 styleClass="ui-button-outlined"/>
+                            </h:panelGroup>
+                        <section class="am-card am-stack" aria-labelledby="gtSumulaTitulo">
+                            <div class="gt-cabecalho-secao">
+                                <div>
+                                    <h2 id="gtSumulaTitulo" class="gt-titulo-secao">Súmula da partida</h2>
+                                    <p class="gt-texto-apagado">Camisa, posição, gols e cartões de cada jogador neste jogo.</p>
+                                </div>
+                                <span class="am-chip am-chip--success">#{gestaoTimeBean.totalParticipantes} relacionados</span>
+                            </div>
+
+                            <div class="gt-participantes">
+                                <ui:repeat value="#{gestaoTimeBean.participantesSumula}" var="linha">
+                                    <h:panelGroup layout="block" styleClass="gt-participante">
+                                        <div class="gt-participante-nome">
+                                            <strong>#{linha.atleta.nome}</strong>
+                                            <span class="gt-papel">#{linha.papel}</span>
+                                            <span class="gt-minutos"><i class="fas fa-stopwatch" aria-hidden="true"></i>Tempo jogado: #{gestaoTimeBean.getMinutosJogador(linha)}</span>
+                                        </div>
+                                        <div class="gt-participante-campos">
+                                            <label class="gt-campo-camisa">Camisa
+                                                <p:inputNumber value="#{linha.numeroCamisa}" minValue="1" maxValue="99" decimalPlaces="0" disabled="#{not gestaoTimeBean.editavel}">
+                                                    <p:ajax event="change" process="@this" global="false"/>
+                                                </p:inputNumber>
+                                            </label>
+                                            <label class="gt-campo-posicao">Posição
+                                                <p:inputText value="#{linha.posicao}" maxlength="80" disabled="#{not gestaoTimeBean.editavel}">
+                                                    <p:ajax event="change" process="@this" global="false"/>
+                                                </p:inputText>
+                                            </label>
+                                            <label class="gt-campo-numero">Gols
+                                                <p:inputNumber value="#{linha.gols}" minValue="0" decimalPlaces="0"
+                                                               disabled="#{not gestaoTimeBean.editavel or not gestaoTimeBean.placarInformado}">
+                                                    <p:ajax event="change" process="@this" global="false"
+                                                            update=":formGestao:conferenciaGols :formGestao:botaoPublicar"/>
+                                                </p:inputNumber>
+                                            </label>
+                                            <label class="gt-campo-numero">Amarelos
+                                                <p:inputNumber value="#{linha.amarelos}" minValue="0" maxValue="2" decimalPlaces="0"
+                                                               disabled="#{not gestaoTimeBean.editavel or not gestaoTimeBean.placarInformado}">
+                                                    <p:ajax event="change" process="@this" global="false"/>
+                                                </p:inputNumber>
+                                            </label>
+                                            <label class="gt-campo-numero">Vermelhos
+                                                <p:inputNumber value="#{linha.vermelhos}" minValue="0" maxValue="1" decimalPlaces="0"
+                                                               disabled="#{not gestaoTimeBean.editavel or not gestaoTimeBean.placarInformado}">
+                                                    <p:ajax event="change" process="@this" global="false"/>
+                                                </p:inputNumber>
+                                            </label>
+                                        </div>
+                                    </h:panelGroup>
+                                </ui:repeat>
+                                <h:panelGroup rendered="#{gestaoTimeBean.totalParticipantes eq 0}" layout="block" styleClass="am-empty">
+                                    Coloque os jogadores no campo ou na reserva para preencher a súmula.
+                                </h:panelGroup>
+                            </div>
+
+                            <h:panelGroup id="conferenciaGols" layout="block" styleClass="am-alert #{gestaoTimeBean.classeConferenciaGols} gt-conferencia" pt:role="status">
+                                <i class="fas #{gestaoTimeBean.iconeConferenciaGols}" aria-hidden="true"></i>
+                                <span>#{gestaoTimeBean.resumoConferenciaGols}</span>
+                            </h:panelGroup>
+                            <div class="am-alert #{gestaoTimeBean.placarInformado ? '' : 'am-alert--warning'} gt-conferencia">
+                                <h:panelGroup rendered="#{not gestaoTimeBean.placarInformado}">
+                                    <i class="fas fa-clock" aria-hidden="true"></i>
+                                    <h:outputText rendered="#{not gestaoTimeBean.externa}" value="A escalação já pode ser salva. Gols e cartões são liberados quando o placar for informado; finalizar exige o placar confirmado."/>
+                                    <h:outputText rendered="#{gestaoTimeBean.externa}" value="A escalação já pode ser salva. Gols e cartões são liberados quando você informar o placar do jogo na Agenda."/>
+                                </h:panelGroup>
+                                <h:panelGroup rendered="#{gestaoTimeBean.placarInformado}">
+                                    <i class="fas fa-clipboard-check" aria-hidden="true"></i>
+                                    Informe só as quantidades de gols e cartões por jogador. O tempo jogado é calculado pelas substituições.
+                                </h:panelGroup>
+                            </div>
+
+                            <div class="am-actions am-actions--end gt-acoes">
+                                <p:commandButton value="Salvar rascunho" icon="fas fa-save" action="#{gestaoTimeBean.salvarRascunho}"
+                                                 process=":formGestao:painelPartida" update=":formGestao:painelPartida :formGestao:msgs"
+                                                 styleClass="ui-button-outlined" disabled="#{not gestaoTimeBean.editavel}"/>
+                                <p:commandButton id="botaoPublicar" value="#{gestaoTimeBean.sumulaPublicada ? 'Corrigir súmula' : 'Finalizar súmula'}"
+                                                 icon="fas #{gestaoTimeBean.sumulaPublicada ? 'fa-pen-to-square' : 'fa-check'}"
+                                                 action="#{gestaoTimeBean.publicar}"
+                                                 onclick="return confirm('#{gestaoTimeBean.sumulaPublicada ? 'Confirma a correção da súmula publicada?' : 'Confirma a publicação da súmula?'}')"
+                                                 process=":formGestao:painelPartida" update=":formGestao:painelPartida :formGestao:msgs"
+                                                 disabled="#{not gestaoTimeBean.editavel or not gestaoTimeBean.placarConfirmado or not gestaoTimeBean.golsConferem}"/>
+                            </div>
+                        </section>
+                    </h:panelGroup>
+
+                    <h:panelGroup rendered="#{not empty gestaoTimeBean.partidaId and not gestaoTimeBean.acessoPro}" layout="block" styleClass="am-card gt-bloqueio">
+                        <i class="fas fa-lock" aria-hidden="true"></i>
+                        <h2 class="gt-titulo-secao">Prancheta indisponível</h2>
+                        <p class="gt-texto-apagado">#{gestaoTimeBean.mensagemDisponibilidade}</p>
+                        <p:button value="Voltar às partidas" outcome="/partidas-gestao" icon="fas fa-arrow-left" styleClass="ui-button-outlined gt-bloqueio-acao"/>
+                    </h:panelGroup>
+                </h:panelGroup>
+
+                <!-- ============ DIÁLOGOS ============ -->
+                <p:dialog id="dlgSeletorPosicao" widgetVar="dlgSeletorPosicao" header="#{gestaoTimeBean.tituloSeletorPosicao}"
+                          modal="true" responsive="true" width="440" closeOnEscape="true">
+                    <p:tabView dynamic="false">
+                        <p:tab title="Disponíveis (#{gestaoTimeBean.disponiveis.size()})">
+                            <div class="gt-seletor">
+                                <ui:repeat value="#{gestaoTimeBean.disponiveis}" var="linha">
+                                    <p:commandLink action="#{gestaoTimeBean.escolherJogadorParaPosicao(linha)}" process="@this"
+                                                   update=":formGestao:painelPartida :formGestao:dlgSeletorPosicao" oncomplete="PF('dlgSeletorPosicao').hide()"
+                                                   styleClass="gt-jogador">
+                                        <span class="gt-avatar" aria-hidden="true"><i class="fas fa-user"></i></span>
+                                        <span class="gt-jogador-nome">
+                                            <strong>#{empty linha.atleta.apelido ? linha.atleta.nome : linha.atleta.apelido}</strong>
+                                            <small>#{linha.atleta.nome}</small>
+                                        </span>
+                                        <i class="fas fa-chevron-right" aria-hidden="true"></i>
+                                    </p:commandLink>
+                                </ui:repeat>
+                                <h:panelGroup rendered="#{empty gestaoTimeBean.disponiveis}" layout="block" styleClass="gt-seletor-vazio">Nenhum jogador disponível.</h:panelGroup>
+                            </div>
+                        </p:tab>
+                        <p:tab title="Reservas (#{gestaoTimeBean.reservas.size()})">
+                            <div class="gt-seletor">
+                                <ui:repeat value="#{gestaoTimeBean.reservas}" var="linha">
+                                    <p:commandLink action="#{gestaoTimeBean.escolherJogadorParaPosicao(linha)}" process="@this"
+                                                   update=":formGestao:painelPartida :formGestao:dlgSeletorPosicao" oncomplete="PF('dlgSeletorPosicao').hide()"
+                                                   styleClass="gt-jogador">
+                                        <span class="gt-avatar" aria-hidden="true"><i class="fas fa-chair"></i></span>
+                                        <span class="gt-jogador-nome">
+                                            <strong>#{empty linha.atleta.apelido ? linha.atleta.nome : linha.atleta.apelido}</strong>
+                                            <small>Reserva</small>
+                                        </span>
+                                        <i class="fas fa-chevron-right" aria-hidden="true"></i>
+                                    </p:commandLink>
+                                </ui:repeat>
+                                <h:panelGroup rendered="#{empty gestaoTimeBean.reservas}" layout="block" styleClass="gt-seletor-vazio">Nenhum jogador na reserva.</h:panelGroup>
+                            </div>
+                        </p:tab>
+                    </p:tabView>
+                    <f:facet name="footer">
+                        <p:commandButton value="Cancelar" icon="fas fa-times" action="#{gestaoTimeBean.cancelarSeletorPosicao}" process="@this"
+                                         update=":formGestao:dlgSeletorPosicao" oncomplete="PF('dlgSeletorPosicao').hide()"
+                                         styleClass="ui-button-secondary ui-button-outlined"/>
+                    </f:facet>
+                </p:dialog>
+
+                <p:dialog id="dlgSubstituicao" widgetVar="dlgSubstituicao" header="Registrar substituição"
+                          modal="true" responsive="true" width="440" closeOnEscape="true">
+                    <div class="gt-dialogo-form">
+                        <div class="am-field">
+                            <p:outputLabel for="atletaSaiu" value="Sai do campo" styleClass="am-field-label"/>
+                            <p:selectOneMenu id="atletaSaiu" value="#{gestaoTimeBean.atletaSaiuId}" styleClass="gt-campo-cheio">
+                                <f:selectItem itemLabel="Selecione o titular" itemValue="#{null}" noSelectionOption="true"/>
+                                <f:selectItems value="#{gestaoTimeBean.titularesAtuais}" var="linha" itemValue="#{linha.atleta.id}"
+                                               itemLabel="#{empty linha.atleta.apelido ? linha.atleta.nome : linha.atleta.apelido}"/>
+                            </p:selectOneMenu>
+                        </div>
+                        <div class="am-field">
+                            <p:outputLabel for="atletaEntrou" value="Entra no campo" styleClass="am-field-label"/>
+                            <p:selectOneMenu id="atletaEntrou" value="#{gestaoTimeBean.atletaEntrouId}" styleClass="gt-campo-cheio">
+                                <f:selectItem itemLabel="Selecione o reserva" itemValue="#{null}" noSelectionOption="true"/>
+                                <f:selectItems value="#{gestaoTimeBean.reservas}" var="linha" itemValue="#{linha.atleta.id}"
+                                               itemLabel="#{empty linha.atleta.apelido ? linha.atleta.nome : linha.atleta.apelido}"/>
+                            </p:selectOneMenu>
+                        </div>
+                        <div class="am-field">
+                            <p:outputLabel for="minutoSubstituicao" value="Minuto (opcional)" styleClass="am-field-label"/>
+                            <p:inputNumber id="minutoSubstituicao" value="#{gestaoTimeBean.minutoSubstituicao}" minValue="0" maxValue="300"
+                                           decimalPlaces="0" placeholder="Ex.: 35" inputStyleClass="gt-campo-cheio"/>
+                        </div>
+                        <p:commandButton value="Confirmar substituição" icon="fas fa-right-left" action="#{gestaoTimeBean.registrarSubstituicao}"
+                                         process="@this dlgSubstituicao" update=":formGestao:painelPartida :formGestao:msgs :formGestao:dlgSubstituicao"
+                                         oncomplete="if (!args.validationFailed) PF('dlgSubstituicao').hide()" styleClass="ui-button-success"/>
+                    </div>
+                </p:dialog>
+
+                <p:dialog id="dlgNovoAtleta" widgetVar="dlgNovoAtleta" header="Adicionar jogador à escalação"
+                          modal="true" responsive="true" width="420" closeOnEscape="true">
+                    <div class="gt-dialogo-form">
+                        <span class="ui-float-label">
+                            <p:inputText id="novoNomePartida" value="#{gestaoTimeBean.novoNomePartida}" maxlength="150"
+                                         required="true" requiredMessage="Informe o nome do jogador."/>
+                            <p:outputLabel for="novoNomePartida" value="Nome do jogador"/>
+                        </span>
+                        <span class="ui-float-label">
+                            <p:inputText id="novoApelidoPartida" value="#{gestaoTimeBean.novoApelidoPartida}" maxlength="80"/>
+                            <p:outputLabel for="novoApelidoPartida" value="Apelido (opcional)"/>
+                        </span>
+                        <p:commandButton value="Adicionar e selecionar" icon="fas fa-user-plus" action="#{gestaoTimeBean.adicionarAtletaPartida}"
+                                         process="@this novoNomePartida novoApelidoPartida"
+                                         update=":formGestao:painelPartida :formGestao:msgs :formGestao:dlgNovoAtleta"
+                                         oncomplete="if (!args.validationFailed) PF('dlgNovoAtleta').hide()" styleClass="ui-button-success"/>
+                    </div>
+                </p:dialog>
+
+                <p:dialog id="dlgAtletaElenco" widgetVar="dlgAtletaElenco"
+                          header="#{empty gestaoTimeBean.atletaEmEdicaoId ? 'Adicionar jogador' : 'Editar jogador'}"
+                          modal="true" responsive="true" width="420" closeOnEscape="true">
+                    <div class="gt-dialogo-form">
+                        <span class="ui-float-label">
+                            <p:inputText id="nomeModal" value="#{gestaoTimeBean.novoNome}" maxlength="150"
+                                         required="true" requiredMessage="Informe o nome do jogador."/>
+                            <p:outputLabel for="nomeModal" value="Nome do jogador"/>
+                        </span>
+                        <span class="ui-float-label">
+                            <p:inputText id="apelidoModal" value="#{gestaoTimeBean.novoApelido}" maxlength="80"/>
+                            <p:outputLabel for="apelidoModal" value="Apelido (opcional)"/>
+                        </span>
+                        <p:commandButton value="#{empty gestaoTimeBean.atletaEmEdicaoId ? 'Adicionar jogador' : 'Salvar alterações'}"
+                                         icon="fas #{empty gestaoTimeBean.atletaEmEdicaoId ? 'fa-user-plus' : 'fa-check'}"
+                                         action="#{gestaoTimeBean.adicionarAtleta}" process="@this nomeModal apelidoModal"
+                                         update=":formGestao:listaElenco :formGestao:msgs"
+                                         oncomplete="if (!args.validationFailed) PF('dlgAtletaElenco').hide()"/>
+                    </div>
+                </p:dialog>
+            </h:form>
+        </div>
+
+        <script src="#{request.contextPath}/js/gestao-time.js?v=105"></script>
+    </ui:define>
+</ui:composition>

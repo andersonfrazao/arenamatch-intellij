@@ -43,11 +43,13 @@ public class PartidaExternaService {
     private final EntityManager entityManager;
     private final CodigoConviteService codigosConvite;
     private final ReconhecimentoPartidaExternaRepository reconhecimentos;
+    private final GestaoPartidaRepository gestoes;
 
     public PartidaExternaService(PartidaExternaRepository partidas, AdversarioExternoRepository adversarios,
             TimeRepository times, UsuarioRepository usuarios, PartidaRepository partidasOficiais,
             AgendaRepository agendas, EntityManager entityManager, CodigoConviteService codigosConvite,
-            ReconhecimentoPartidaExternaRepository reconhecimentos) {
+            ReconhecimentoPartidaExternaRepository reconhecimentos, GestaoPartidaRepository gestoes) {
+        this.gestoes = gestoes;
         this.codigosConvite = codigosConvite;
         this.reconhecimentos = reconhecimentos;
         this.partidas = partidas;
@@ -321,6 +323,8 @@ public class PartidaExternaService {
             partida.setPlacarInformadoEm(LocalDateTime.now());
             // ARENA-73: placar corrigido volta para a revisão do time vinculado (a resposta anterior era de outro placar).
             reconhecimentos.findById(partida.getId()).ifPresent(reconhecimentos::delete);
+            // ARENA-105: os gols da súmula publicada podem não bater com o novo placar; volta para revisão.
+            gestoes.reabrirSumulaPublicadaDoJogoRegistrado(partida.getId());
         }
         return converterParaEvento(partida);
     }
@@ -335,6 +339,8 @@ public class PartidaExternaService {
         PartidaExterna partida = buscarParaAlterar(id);
         if (partida.getCanceladaEm() == null) {
             partida.setCanceladaEm(LocalDateTime.now());
+            // ARENA-105: jogo cancelado sai das estatísticas; a súmula publicada deixa de valer como concluída.
+            gestoes.reabrirSumulaPublicadaDoJogoRegistrado(partida.getId());
         }
         return converterParaEvento(partida);
     }

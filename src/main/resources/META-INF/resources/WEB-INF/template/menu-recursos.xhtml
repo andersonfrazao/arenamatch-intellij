@@ -1,0 +1,131 @@
+<ui:composition xmlns="http://www.w3.org/1999/xhtml"
+                xmlns:h="jakarta.faces.html"
+                xmlns:f="jakarta.faces.core"
+                xmlns:p="http://primefaces.org/ui"
+                xmlns:ui="jakarta.faces.facelets"
+                xmlns:pt="jakarta.faces.passthrough">
+    <!--
+        Menu em hierarquia (ARENA-105): plano › funcionalidade › subitens, com o estado do plano.
+        Usado na barra lateral (computador) e no painel "Mais" (celular).
+        Parâmetro "comSair": true no painel do celular (a barra lateral já tem o "Sair" no rodapé).
+        Sem acesso, os subitens aparecem sem link (nada acontece ao tocar); a autorização real é do backend.
+    -->
+    <ui:param name="proLiberado" value="#{sessaoBean.estadoRecursosPro ne 'BLOQUEADO'}"/>
+
+    <!-- ================= RECURSOS PRO ================= -->
+    <section class="am-menu-grupo" aria-labelledby="#{idPrefixo}TituloPro">
+        <div class="am-menu-plano">
+            <span id="#{idPrefixo}TituloPro" class="am-menu-plano-titulo">Recursos PRO</span>
+            <h:panelGroup rendered="#{sessaoBean.estadoRecursosPro eq 'ATIVADO'}" styleClass="am-menu-etiqueta am-menu-etiqueta--ativado">Ativado</h:panelGroup>
+            <h:panelGroup rendered="#{sessaoBean.estadoRecursosPro eq 'EM_TESTE'}" styleClass="am-menu-etiqueta am-menu-etiqueta--teste">Em teste</h:panelGroup>
+            <h:panelGroup rendered="#{sessaoBean.estadoRecursosPro eq 'BLOQUEADO'}" styleClass="am-menu-etiqueta am-menu-etiqueta--bloqueado">Bloqueado <i class="fas fa-lock" aria-hidden="true"></i></h:panelGroup>
+        </div>
+
+        <ui:fragment rendered="#{sessaoBean.possuiTime}">
+            <div class="am-menu-recurso #{proLiberado ? '' : 'am-menu-recurso--bloqueado'}">
+                <i class="fas fa-users-cog am-menu-recurso-icone" aria-hidden="true"></i><span>Gestão do Time</span>
+            </div>
+            <ul class="am-menu-subitens">
+                <li>
+                    <h:link rendered="#{proLiberado}" outcome="/gestao-time"
+                            styleClass="am-menu-item #{view.viewId eq '/gestao-time.xhtml' and empty gestaoTimeBean.partidaId ? 'active' : ''}"
+                            pt:aria-current="#{view.viewId eq '/gestao-time.xhtml' and empty gestaoTimeBean.partidaId ? 'page' : 'false'}">
+                        <i class="fas fa-user-group" aria-hidden="true"></i><span>Jogadores</span>
+                    </h:link>
+                    <h:panelGroup rendered="#{not proLiberado}" styleClass="am-menu-item am-menu-item--bloqueado" pt:aria-disabled="true">
+                        <i class="fas fa-user-group" aria-hidden="true"></i><span>Jogadores</span>
+                    </h:panelGroup>
+                </li>
+                <li>
+                    <h:link rendered="#{proLiberado}" outcome="/partidas-gestao"
+                            styleClass="am-menu-item #{view.viewId eq '/partidas-gestao.xhtml' or (view.viewId eq '/gestao-time.xhtml' and not empty gestaoTimeBean.partidaId) ? 'active' : ''}"
+                            pt:aria-current="#{view.viewId eq '/partidas-gestao.xhtml' or (view.viewId eq '/gestao-time.xhtml' and not empty gestaoTimeBean.partidaId) ? 'page' : 'false'}">
+                        <i class="fas fa-clipboard-list" aria-hidden="true"></i><span>Partidas</span>
+                    </h:link>
+                    <h:panelGroup rendered="#{not proLiberado}" styleClass="am-menu-item am-menu-item--bloqueado" pt:aria-disabled="true">
+                        <i class="fas fa-clipboard-list" aria-hidden="true"></i><span>Partidas</span>
+                    </h:panelGroup>
+                </li>
+                <li>
+                    <h:link rendered="#{proLiberado}" outcome="/estatisticas-gestao"
+                            styleClass="am-menu-item #{view.viewId eq '/estatisticas-gestao.xhtml' or view.viewId eq '/estatisticas-jogador.xhtml' ? 'active' : ''}"
+                            pt:aria-current="#{view.viewId eq '/estatisticas-gestao.xhtml' or view.viewId eq '/estatisticas-jogador.xhtml' ? 'page' : 'false'}">
+                        <i class="fas fa-chart-line" aria-hidden="true"></i><span>Estatísticas</span>
+                    </h:link>
+                    <h:panelGroup rendered="#{not proLiberado}" styleClass="am-menu-item am-menu-item--bloqueado" pt:aria-disabled="true">
+                        <i class="fas fa-chart-line" aria-hidden="true"></i><span>Estatísticas</span>
+                    </h:panelGroup>
+                </li>
+            </ul>
+        </ui:fragment>
+
+        <div class="am-menu-recurso #{proLiberado ? '' : 'am-menu-recurso--bloqueado'}">
+            <i class="fas fa-chart-bar am-menu-recurso-icone" aria-hidden="true"></i><span>Desempenho</span>
+        </div>
+        <ul class="am-menu-subitens">
+            <li>
+                <h:link rendered="#{proLiberado}" outcome="/ranking" styleClass="am-menu-item">
+                    <i class="fas fa-list-ol" aria-hidden="true"></i><span>Ranking geral</span>
+                </h:link>
+                <h:panelGroup rendered="#{not proLiberado}" styleClass="am-menu-item am-menu-item--bloqueado" pt:aria-disabled="true">
+                    <i class="fas fa-list-ol" aria-hidden="true"></i><span>Ranking geral</span>
+                </h:panelGroup>
+            </li>
+            <ui:fragment rendered="#{sessaoBean.possuiTime}">
+                <li>
+                    <h:link rendered="#{proLiberado}" outcome="/ranking" styleClass="am-menu-item">
+                        <f:param name="aba" value="scout"/>
+                        <i class="fas fa-chart-pie" aria-hidden="true"></i><span>Meu Scout</span>
+                    </h:link>
+                    <h:panelGroup rendered="#{not proLiberado}" styleClass="am-menu-item am-menu-item--bloqueado" pt:aria-disabled="true">
+                        <i class="fas fa-chart-pie" aria-hidden="true"></i><span>Meu Scout</span>
+                    </h:panelGroup>
+                </li>
+            </ui:fragment>
+        </ul>
+    </section>
+
+    <!-- ================= RECURSOS PREMIUM ================= -->
+    <section class="am-menu-grupo" aria-labelledby="#{idPrefixo}TituloPremium">
+        <div class="am-menu-plano">
+            <span id="#{idPrefixo}TituloPremium" class="am-menu-plano-titulo">Recursos PREMIUM</span>
+            <h:panelGroup rendered="#{sessaoBean.premiumAtivo}" styleClass="am-menu-etiqueta am-menu-etiqueta--ativado">Ativado</h:panelGroup>
+            <h:panelGroup rendered="#{not sessaoBean.premiumAtivo}" styleClass="am-menu-etiqueta am-menu-etiqueta--bloqueado">Bloqueado <i class="fas fa-lock" aria-hidden="true"></i></h:panelGroup>
+        </div>
+        <!-- Campeonatos ainda não existe na main: nunca clicável. -->
+        <div class="am-menu-recurso am-menu-recurso--bloqueado" aria-disabled="true">
+            <i class="fas fa-trophy am-menu-recurso-icone" aria-hidden="true"></i><span>Campeonatos</span>
+            <span class="am-menu-etiqueta am-menu-etiqueta--breve">Em breve</span>
+        </div>
+    </section>
+
+    <!-- ================= CONTA E SUPORTE ================= -->
+    <section class="am-menu-grupo" aria-labelledby="#{idPrefixo}TituloConta">
+        <div class="am-menu-plano">
+            <span id="#{idPrefixo}TituloConta" class="am-menu-plano-titulo">Conta e suporte</span>
+        </div>
+        <h:link outcome="/vinculos" styleClass="am-menu-recurso am-menu-link #{view.viewId eq '/vinculos.xhtml' ? 'active' : ''}"
+                pt:aria-current="#{view.viewId eq '/vinculos.xhtml' ? 'page' : 'false'}">
+            <i class="fas fa-link am-menu-recurso-icone" aria-hidden="true"></i><span>Vínculos</span>
+        </h:link>
+        <h:link outcome="/cadastro" styleClass="am-menu-recurso am-menu-link #{view.viewId eq '/cadastro.xhtml' ? 'active' : ''}"
+                pt:aria-current="#{view.viewId eq '/cadastro.xhtml' ? 'page' : 'false'}">
+            <i class="fas fa-id-card am-menu-recurso-icone" aria-hidden="true"></i><span>Meus Dados</span>
+        </h:link>
+        <h:link outcome="/fale-conosco" styleClass="am-menu-recurso am-menu-link #{view.viewId eq '/fale-conosco.xhtml' ? 'active' : ''}"
+                pt:aria-current="#{view.viewId eq '/fale-conosco.xhtml' ? 'page' : 'false'}">
+            <i class="fas fa-headset am-menu-recurso-icone" aria-hidden="true"></i><span>Fale Conosco</span>
+        </h:link>
+        <h:link outcome="/admin" rendered="#{sessaoBean.admin}" styleClass="am-menu-recurso am-menu-link #{view.viewId eq '/admin.xhtml' ? 'active' : ''}"
+                pt:aria-current="#{view.viewId eq '/admin.xhtml' ? 'page' : 'false'}">
+            <i class="fas fa-user-shield am-menu-recurso-icone" aria-hidden="true"></i><span>Admin</span>
+        </h:link>
+        <ui:fragment rendered="#{comSair}">
+            <h:form styleClass="am-menu-form">
+                <p:commandLink action="#{sessaoBean.logout}" ajax="false" styleClass="am-menu-recurso am-menu-link am-menu-link--sair">
+                    <i class="fas fa-sign-out-alt am-menu-recurso-icone" aria-hidden="true"></i><span>Sair do App</span>
+                </p:commandLink>
+            </h:form>
+        </ui:fragment>
+    </section>
+</ui:composition>

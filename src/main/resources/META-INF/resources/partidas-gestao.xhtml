@@ -1,0 +1,86 @@
+<ui:composition xmlns="http://www.w3.org/1999/xhtml"
+                xmlns:h="jakarta.faces.html"
+                xmlns:f="jakarta.faces.core"
+                xmlns:p="http://primefaces.org/ui"
+                xmlns:ui="jakarta.faces.facelets"
+                template="/WEB-INF/template/layout.xhtml">
+
+    <ui:define name="tituloPagina">Partidas</ui:define>
+    <ui:define name="subtituloPagina">Escalação e súmula dos jogos do seu time</ui:define>
+
+    <ui:define name="conteudo">
+        <!-- Gestão de Time: histórico de partidas para escalação e súmula (ARENA-41; mobile first na ARENA-105). -->
+        <div class="gt-pagina">
+            <ui:include src="/WEB-INF/template/gestao-cabecalho.xhtml">
+                <ui:param name="aba" value="partidas"/>
+            </ui:include>
+
+            <h:form id="formPartidasGestao" rendered="#{sessaoBean.acessoCompleto}">
+                <p:growl id="msgs" showDetail="true" life="5000"/>
+                <h:panelGroup id="painelHistorico" layout="block" styleClass="gt-pagina">
+                    <p class="gt-texto-apagado">Partidas do app e jogos registrados pelo seu time: rascunhos, placares pendentes e súmulas finalizadas.</p>
+
+                    <ul class="gt-partidas" aria-label="Partidas do time">
+                        <ui:repeat value="#{partidasGestaoBean.partidas}" var="jogo">
+                            <li class="am-card gt-partida-card">
+                                <div class="gt-partida-topo">
+                                    <span class="gt-data">
+                                        <i class="far fa-calendar-alt" aria-hidden="true"></i>
+                                        <h:outputText value="#{jogo.getDataHora()}"><f:convertDateTime type="localDateTime" pattern="dd/MM/yyyy 'às' HH:mm"/></h:outputText>
+                                    </span>
+                                    <div class="gt-partida-etiquetas">
+                                        <h:panelGroup rendered="#{jogo.externa}" styleClass="am-chip gt-registrado" title="Jogo registrado pelo seu time: não entra no ranking">
+                                            <i class="fas fa-pen" aria-hidden="true"></i> Registrado
+                                        </h:panelGroup>
+                                        <span class="am-chip gt-status #{partidasGestaoBean.getClasseStatus(jogo) eq 'published' ? 'am-chip--success' : (partidasGestaoBean.getClasseStatus(jogo) eq 'pending' ? 'am-chip--warning' : (partidasGestaoBean.getClasseStatus(jogo) eq 'draft' ? 'am-chip--info' : ''))}">
+                                            #{partidasGestaoBean.getRotuloStatus(jogo)}
+                                        </span>
+                                    </div>
+                                </div>
+                                <div class="gt-confronto">
+                                    <div class="gt-time">
+                                        <span class="gt-escudo">
+                                            <h:graphicImage value="#{jogo.getEscudoTimeMandante()}" rendered="#{not empty jogo.getEscudoTimeMandante()}" alt=""/>
+                                            <h:panelGroup rendered="#{empty jogo.getEscudoTimeMandante()}"><i class="fas fa-shield-alt" aria-hidden="true"></i></h:panelGroup>
+                                        </span>
+                                        <strong>#{jogo.getNomeTimeMandante()}</strong>
+                                    </div>
+                                    <div class="gt-resultado">
+                                        <strong>#{partidasGestaoBean.getRotuloPlacar(jogo)}</strong>
+                                        <small>#{partidasGestaoBean.getRotuloSituacaoPartida(jogo)}</small>
+                                    </div>
+                                    <div class="gt-time gt-time--visitante">
+                                        <span class="gt-escudo">
+                                            <h:graphicImage value="#{jogo.getEscudoTimeVisitante()}" rendered="#{not empty jogo.getEscudoTimeVisitante()}" alt=""/>
+                                            <h:panelGroup rendered="#{empty jogo.getEscudoTimeVisitante()}"><i class="fas fa-shield-alt" aria-hidden="true"></i></h:panelGroup>
+                                        </span>
+                                        <strong>#{jogo.getNomeTimeVisitante()}</strong>
+                                    </div>
+                                </div>
+                                <p:button value="Abrir prancheta" outcome="/gestao-time" icon="fas fa-chalkboard">
+                                    <f:param name="partida" value="#{jogo.getPartidaId()}"/>
+                                    <f:param name="externa" value="true" disable="#{not jogo.externa}"/>
+                                    <f:param name="origem" value="partidas"/>
+                                </p:button>
+                            </li>
+                        </ui:repeat>
+                    </ul>
+
+                    <h:panelGroup rendered="#{empty partidasGestaoBean.partidas}" layout="block" styleClass="am-card am-empty am-stack">
+                        <i class="fas fa-clipboard-list" aria-hidden="true"></i>
+                        <h2 class="gt-titulo-secao">Nenhuma partida encontrada</h2>
+                        <p class="gt-texto-apagado">As partidas realizadas e elegíveis para escalação e súmula aparecem aqui.</p>
+                        <div class="am-actions">
+                            <p:button value="Abrir Agenda" outcome="/minha-agenda" icon="far fa-calendar-alt"/>
+                        </div>
+                    </h:panelGroup>
+
+                    <h:panelGroup rendered="#{partidasGestaoBean.temMais}" layout="block" styleClass="gt-mais">
+                        <p:commandButton value="Carregar mais" icon="fas fa-chevron-down" action="#{partidasGestaoBean.carregarMais}"
+                                         process="@this" update=":formPartidasGestao:painelHistorico :formPartidasGestao:msgs" styleClass="ui-button-outlined"/>
+                    </h:panelGroup>
+                </h:panelGroup>
+            </h:form>
+        </div>
+    </ui:define>
+</ui:composition>

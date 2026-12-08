@@ -21,7 +21,10 @@ import lombok.Getter;
 @Named
 @SessionScoped
 public class SessaoBean implements Serializable {
-    
+
+    // Fixo para que a sessão gravada pelo Tomcat (SESSIONS.ser) continue válida depois de mudanças compatíveis na classe.
+    private static final long serialVersionUID = 1L;
+
     @Getter 
     private UsuarioDTO usuarioLogado;
 
@@ -47,6 +50,25 @@ public class SessaoBean implements Serializable {
 
     public boolean isPossuiTime() {
         return usuarioLogado != null && usuarioLogado.getIdTime() != null;
+    }
+
+    /** Texto da tela bloqueada da Gestão de Time. A autorização real fica no backend (ARENA-105). */
+    public String getMensagemBloqueioGestaoTime() {
+        atualizarTrialLocalSeExpirado();
+        if (usuarioLogado == null) return "Entre para acessar a gestão do seu time.";
+        return isPagamentoPendente()
+                ? "Regularize o pagamento do plano PRO para reativar a gestão do seu time."
+                : "Assine o plano PRO para acessar a gestão do seu time!";
+    }
+
+    public String getAcaoBloqueioGestaoTime() {
+        return isPagamentoPendente() ? "Regularizar acesso" : "Conhecer o plano PRO";
+    }
+
+    private boolean isPagamentoPendente() {
+        return usuarioLogado != null && usuarioLogado.getPlanoAssinatura() != null
+                && usuarioLogado.getPlanoAssinatura().incluiPro()
+                && usuarioLogado.getStatusPagamento() != StatusPagamento.PAGO;
     }
 
     public String getPlanoAssinaturaLabel() {
@@ -129,6 +151,25 @@ public class SessaoBean implements Serializable {
             case PREMIUM -> "pro";
             case BASICO -> "basico";
         };
+    }
+
+    /**
+     * Etiqueta de "Recursos PRO" no menu (ARENA-105): ATIVADO, EM_TESTE ou BLOQUEADO.
+     * Só apresentação; a autorização real é feita no backend (AssinaturaService).
+     */
+    public String getEstadoRecursosPro() {
+        if (!isAcessoCompleto()) {
+            return "BLOQUEADO";
+        }
+        boolean admin = Perfil.ADMIN.equals(usuarioLogado.getPerfil());
+        return !admin && usuarioLogado.getPlanoAssinatura() == PlanoAssinatura.TRIAL ? "EM_TESTE" : "ATIVADO";
+    }
+
+    /** Etiqueta de "Recursos PREMIUM" no menu: plano PREMIUM com pagamento em dia. */
+    public boolean isPremiumAtivo() {
+        return usuarioLogado != null
+                && usuarioLogado.getPlanoAssinatura() == PlanoAssinatura.PREMIUM
+                && usuarioLogado.getStatusPagamento() == StatusPagamento.PAGO;
     }
 
     public boolean isAcessoCompleto() {

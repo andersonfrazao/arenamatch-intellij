@@ -101,6 +101,63 @@
         window.jQuery(document).on("pfAjaxComplete", aplicarEstado);
     }
 
+    // Menu "Mais" da barra inferior (ARENA-105): painel com Meu Time, Vínculos,
+    // Meus Dados, Suporte, Admin e Sair. Fecha com Esc, com o "x", tocando fora
+    // ou ao escolher um item; o foco volta ao botão "Mais".
+    function maisBotao() {
+        return document.getElementById("amMaisBtn");
+    }
+
+    function maisPainel() {
+        return document.getElementById("amMaisPainel");
+    }
+
+    function maisAberto() {
+        var p = maisPainel();
+        return !!p && !p.hidden;
+    }
+
+    function definirMais(aberto, devolverFoco) {
+        var p = maisPainel();
+        var b = maisBotao();
+        var fundo = document.querySelector(".am-mais-fundo");
+        if (!p || !b) {
+            return;
+        }
+        p.hidden = !aberto;
+        if (fundo) {
+            fundo.hidden = !aberto;
+        }
+        b.setAttribute("aria-expanded", aberto ? "true" : "false");
+        document.documentElement.classList.toggle("am-mais-aberto", aberto);
+        if (aberto) {
+            var primeiro = p.querySelector("a, button:not([data-am-mais-fechar])");
+            (primeiro || p).focus();
+        } else if (devolverFoco) {
+            b.focus();
+        }
+    }
+
+    document.addEventListener("click", function (event) {
+        if (event.target.closest("#amMaisBtn")) {
+            definirMais(!maisAberto(), false);
+            return;
+        }
+        if (event.target.closest("[data-am-mais-fechar]")) {
+            definirMais(false, true);
+            return;
+        }
+        if (maisAberto() && event.target.closest("#amMaisPainel a")) {
+            definirMais(false, false);
+        }
+    });
+
+    document.addEventListener("keydown", function (event) {
+        if (event.key === "Escape" && maisAberto()) {
+            definirMais(false, true);
+        }
+    });
+
     var tiposTexto = /^(text|search|email|tel|url|password|number|date|datetime-local|time|month|week)$/;
 
     function campoEditavel(el) {

@@ -88,7 +88,8 @@ Removidas por não terem uso: `.navbar`, `.logo`, `.app-container`, `.sidebar-ne
 
 ## 5.1 Layout autenticado (`css/layout.css`, `js/layout.js`)
 
-- **Abaixo de 992px:** coluna única. O cabeçalho rola junto com a página, para não ocupar altura fixa no celular, e a barra inferior fica fixa (Agenda, Buscar, Ranking, Chat, Dados, Suporte e Admin).
+- **Abaixo de 992px:** coluna única. O cabeçalho rola junto com a página, para não ocupar altura fixa no celular, e a barra inferior fica fixa (Agenda, Buscar, Ranking, Chat e **Mais**). O "Mais" (ARENA-105) é um `<button>` com `aria-expanded` que abre o painel `#amMaisPainel` logo acima da barra; fecha com Esc, com o "x", tocando fora ou ao escolher um item (`js/layout.js`). Some a partir de `lg`, onde a sidebar mostra a mesma hierarquia abaixo de Agenda, Buscar, Ranking e Chat.
+- **Menu em hierarquia (ARENA-105, `WEB-INF/template/menu-recursos.xhtml`, classes `am-menu-*`):** usado no "Mais" e na sidebar. Plano › funcionalidade › subitens: **Recursos PRO** (Gestão do Time: Jogadores, Partidas, Estatísticas; Desempenho: Ranking geral, Meu Scout), **Recursos PREMIUM** (Campeonatos, "Em breve") e **Conta e suporte** (Vínculos, Meus Dados, Fale Conosco, Admin e, no celular, Sair). Ao lado do plano: "Ativado" (verde), "Em teste" (amarelo, Trial) ou "Bloqueado" com cadeado. Sem acesso, os subitens aparecem esmaecidos e sem link (`aria-disabled`): tocar não faz nada. Recurso que ainda não existe mostra "Em breve" e nunca é link. O estado vem de `SessaoBean.getEstadoRecursosPro()`/`isPremiumAtivo()` (só apresentação). Na horizontal, o painel ocupa a largura e os grupos ficam em duas colunas.
 - **A partir de `lg`:** sidebar de 280px e cabeçalho fixo no topo.
 - **Espaço da barra inferior:** a área de conteúdo já reserva `--am-bottom-nav-space` (altura da barra + safe area + folga), e o `html` tem `scroll-padding-bottom` com o mesmo valor. Páginas **não** devem somar `padding-bottom` próprio para a barra.
 - **Teclado virtual:** enquanto um campo de texto está focado, o `js/layout.js` aplica `html.am-editando` e a barra inferior sai da frente do campo.
@@ -268,6 +269,15 @@ Homologação com a aplicação real, em todas as larguras e com fluxos de ponta
 - **Placar e cancelamento (ARENA-71):** no cartão do jogo registrado, o placar usa os blocos da agenda (`agenda-placar--pendente` para informar ou corrigir, `agenda-placar--final` com "Corrigir placar") e o cancelamento usa `agenda-cancelamento`, com "Voltar" e "Cancelar jogo". Só uma das duas ações fica aberta por vez. O jogo cancelado recebe `agenda-evento--cancelado`, fica sem botões e marca o dia em vermelho.
 - **Busca:** o atalho `busca-registro` fica dentro de `dataView`, acima dos resultados, e por isso acompanha cada busca. Sem adversários, ganha destaque (borda ciano e botão cheio); com resultados, fica discreto (botão contornado). Envia só data, modalidade e categoria (`process`).
 
+
+## 5.12 Gestão de Time (ARENA-105)
+
+`gestao-time`, `partidas-gestao`, `estatisticas-gestao` e `estatisticas-jogador` (`css/gestao-time.css`, prefixo `gt-`; `js/gestao-time.js`). Vieram da branch `ARENA-42`, desktop first, e foram refeitas neste padrão.
+
+- **Cabeçalho comum:** `WEB-INF/template/gestao-cabecalho.xhtml` com as abas Jogadores, Partidas e Estatísticas (3 colunas mesmo em 320px; ícones a partir de 576px) e o bloqueio para quem não tem acesso completo.
+- **Elenco:** cartões (1 coluna; 2 a partir de 768px; 3 a partir de 1200px). Incluir e editar pelo diálogo; ativar/inativar com confirmação.
+- **Prancheta:** o campo ocupa a largura toda no celular; as posições têm `left/top` inline (coordenadas da formação, exceção do item 7.4). No celular, Disponíveis e Reservas ficam em abas e o jogador selecionado ganha uma barra fixa acima da barra inferior (`gt-selecao`). Essa barra fica **fora** do `am-card`, porque o `backdrop-filter` do card faz o `position: fixed` se prender a ele. A partir de 768px as duas listas aparecem juntas; a partir de 1200px, campo e listas ficam lado a lado.
+- **Súmula:** campos de camisa/posição na primeira linha e gols/cartões na segunda no celular; 5 colunas a partir de 768px. Os campos enviam o valor por Ajax ao mudar (`global="false"`), para não perder o que foi digitado quando a prancheta é redesenhada.
 ## 6. Tabelas
 
 1. **Padrão: cartões ou reflow** quando cada linha é lida sozinha (agenda, notificações, convites).
