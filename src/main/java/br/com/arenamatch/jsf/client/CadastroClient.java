@@ -15,7 +15,10 @@ import java.io.IOException;
 import java.util.List;
 import org.primefaces.model.file.UploadedFile;
 import org.springframework.core.io.ByteArrayResource;
-import org.springframework.http.client.MultipartBodyBuilder;
+import org.springframework.http.HttpEntity;
+import org.springframework.http.HttpHeaders;
+import org.springframework.util.LinkedMultiValueMap;
+import org.springframework.util.MultiValueMap;
 
 @Component
 public class CadastroClient {
@@ -110,12 +113,15 @@ public class CadastroClient {
     public String uploadEscudo(UploadedFile arquivo) {
         try {
             byte[] conteudo = arquivo.getInputStream().readAllBytes();
-            MultipartBodyBuilder multipart = new MultipartBodyBuilder();
-            multipart.part("arquivo", new ByteArrayResource(conteudo) {
+            // Nao usar MultipartBodyBuilder: ele depende do Reactive Streams, que nao esta no classpath.
+            HttpHeaders cabecalhoParte = new HttpHeaders();
+            cabecalhoParte.setContentType(MediaType.parseMediaType(arquivo.getContentType()));
+            MultiValueMap<String, Object> multipart = new LinkedMultiValueMap<>();
+            multipart.add("arquivo", new HttpEntity<>(new ByteArrayResource(conteudo) {
                 @Override public String getFilename() { return arquivo.getFileName(); }
-            }).contentType(MediaType.parseMediaType(arquivo.getContentType()));
+            }, cabecalhoParte));
             return restClient.post().uri("/api/cadastro/escudo")
-                    .contentType(MediaType.MULTIPART_FORM_DATA).body(multipart.build())
+                    .contentType(MediaType.MULTIPART_FORM_DATA).body(multipart)
                     .retrieve().body(String.class);
         } catch (IOException e) {
             throw new RuntimeException("Nao foi possivel ler o arquivo do escudo.", e);
