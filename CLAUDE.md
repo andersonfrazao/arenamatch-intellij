@@ -157,7 +157,11 @@ Ao precisar de uma cor nova, reutilize uma desta tabela; não invente tons novos
 11. Textos da interface em português do Brasil.
 12. Feedback com `p:messages`/`p:message`/`p:growl`. Toda ação Ajax deve atualizar a área de mensagens, e um erro de validação nunca pode apagar o que o usuário digitou. O usuário prefere **aviso flutuante** (`p:growl`) a mensagem no meio da página, que obriga a rolar ("leigo acha que travou").
 13. Estilos de uma tela nova vão num CSS próprio com prefixo do módulo (ex.: `css/partidas-externas.css` com `registro-jogo-*`), carregado por `h:outputStylesheet` na página.
-14. **Versão exibida no login** (`login.xhtml`, "Versão: Beta 0.NN"): cada funcionalidade nova sobe um número em relação à produção (ARENA-70: 0.24).
+14. **Versão exibida no login** (`login.xhtml`, "Versão: Beta 0.F.B", sempre com três números):
+    - **F (funcionalidade):** cada funcionalidade nova sobe 1 em relação à produção e zera o B (`0.25.3` → `0.26.0`).
+    - **B (bug):** cada Jira **só de bug** (sustentação, ARENA-6) sobe 1 (`0.25.0` → `0.25.1`). Bug achado durante o desenvolvimento de uma funcionalidade faz parte dela e não sobe o B.
+    - O número vale no merge para a `main`: se duas branches calcularam o mesmo, a que entrar depois sobe mais um. Na `dev`, se uma funcionalidade a caminho (`0.26.0`) encontra uma correção vinda da `main` (`0.25.1`), fica a maior.
+    - O `0` inicial indica beta; a saída do beta será `1.0.0`. Exemplos: ARENA-105 = 0.25.0, ARENA-106 = 0.25.1.
 
 ## Fluxo de trabalho
 
