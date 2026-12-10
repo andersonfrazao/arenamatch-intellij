@@ -260,6 +260,35 @@ html {
     border-radius: 50%;
 }
 
+/* O escudo abre "Meus dados". A área de toque passa de 44px sem mudar o
+   tamanho do escudo (36px no cabeçalho do celular). */
+.am-team-shield-link {
+    position: relative;
+    overflow: visible;
+    text-decoration: none;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.am-team-shield-link img {
+    position: relative;
+}
+
+.am-team-shield-link::before {
+    content: "";
+    position: absolute;
+    inset: -5px;
+    border-radius: 50%;
+}
+
+.am-team-shield-link:hover {
+    border-color: var(--am-color-accent-soft);
+    box-shadow: 0 0 0 3px var(--am-color-accent-border);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .am-team-shield-link { transition: none; }
+}
+
 .am-plan-card {
     margin: 0.85rem 0 var(--am-space-4);
     padding: 0.8rem;
@@ -276,16 +305,24 @@ html {
     gap: var(--am-space-2);
 }
 
+/* Quebra só entre "Plano:" e o nome do plano, nunca no meio deles: "Período de
+   teste" não cabe numa linha no card da barra lateral (280px). */
 .am-plan-badge {
     display: inline-flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: 0.4rem;
+    gap: 0.15rem 0.3rem;
+    max-width: 100%;
     padding: 0.28rem 0.55rem;
     border-radius: var(--am-radius-pill);
     border: 1px solid rgba(255, 255, 255, 0.14);
     font-size: 0.74rem;
     font-weight: 900;
+    line-height: var(--am-line-height-tight);
     text-transform: uppercase;
+}
+
+.am-plan-badge-parte {
     white-space: nowrap;
 }
 
