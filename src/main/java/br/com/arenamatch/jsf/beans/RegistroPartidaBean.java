@@ -198,16 +198,31 @@ public class RegistroPartidaBean implements Serializable {
         return dto.getData() != null && !diaPermitido(dto.getData());
     }
 
-    /** Horário da agenda do time no dia escolhido, para a modalidade e a categoria escolhidas. */
-    public HorarioAgendaTimeDTO getHorarioDoDia() {
-        if (dto.getData() == null || dto.getModalidade() == null || dto.getCategoria() == null) return null;
+    /** Faixas de horário ("20:00 às 22:00") da agenda no dia da semana da data escolhida, sem repetição. */
+    private List<String> faixasDoDiaEscolhido() {
+        if (dto.getData() == null) return List.of();
         DayOfWeek dia = dto.getData().getDayOfWeek();
-        return horariosDaEscolha().filter(h -> h.getDia() == dia).findFirst().orElse(null);
+        return horariosDaEscolha().filter(h -> h.getDia() == dia)
+                .map(h -> h.getHoraInicio() + " às " + h.getHoraFim()).distinct().toList();
     }
 
+    /**
+     * Horário da agenda no dia da semana da data escolhida. Aparece já com a data quando o dia tem um
+     * só horário; se o dia tiver horários diferentes por modalidade ou categoria, depende dessa escolha.
+     * O backend grava o horário da modalidade e da categoria escolhidas (PartidaExternaService).
+     */
     public String getHorarioDoDiaTexto() {
-        HorarioAgendaTimeDTO horario = getHorarioDoDia();
-        return horario == null ? null : horario.getHoraInicio() + " às " + horario.getHoraFim();
+        List<String> faixas = faixasDoDiaEscolhido();
+        return faixas.size() == 1 ? faixas.getFirst() : null;
+    }
+
+    /** Texto do Horário no card do mandante. */
+    public String getHorarioResumo() {
+        if (dto.getData() == null) return "Escolha a data do jogo";
+        List<String> faixas = faixasDoDiaEscolhido();
+        if (faixas.isEmpty()) return "Seu time não joga nesse dia, conforme o cadastro";
+        if (faixas.size() == 1) return faixas.getFirst();
+        return String.join(" ou ", faixas) + ", conforme a modalidade e a categoria";
     }
 
     public boolean isMandante() {

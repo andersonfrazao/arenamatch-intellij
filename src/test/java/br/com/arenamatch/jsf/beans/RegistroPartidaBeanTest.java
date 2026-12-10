@@ -166,6 +166,35 @@ class RegistroPartidaBeanTest {
     }
 
     @Test
+    void cardDoMandanteMostraHorarioDoDiaDaSemanaAssimQueADataEEscolhida() {
+        var opcoes = opcoes(MandoPartida.MANDANTE);
+        opcoes.setModalidades(List.of(Modalidade.FUTEBOL_CAMPO, Modalidade.FUTSAL));
+        opcoes.setHorarios(List.of(
+                horario(DayOfWeek.SATURDAY, Modalidade.FUTEBOL_CAMPO, Categoria.ESPORTE, 15),
+                horario(DayOfWeek.SUNDAY, Modalidade.FUTEBOL_CAMPO, Categoria.ESPORTE, 9),
+                horario(DayOfWeek.SUNDAY, Modalidade.FUTSAL, Categoria.VETERANO_35, 9),
+                horario(DayOfWeek.SUNDAY, Modalidade.FUTSAL, Categoria.MASTER, 11)));
+        RegistroPartidaBean bean = iniciar(opcoes);
+        assertNull(bean.getDto().getModalidade(), "duas modalidades: nada escolhido ainda");
+        assertEquals("Escolha a data do jogo", bean.getHorarioResumo());
+
+        bean.getDto().setData(LocalDate.of(2026, 12, 5)); // sábado: um só horário, sem modalidade/categoria
+        assertEquals("15:00 às 17:00", bean.getHorarioResumo());
+        assertEquals("15:00 às 17:00", bean.getHorarioDoDiaTexto());
+
+        bean.getDto().setData(LocalDate.of(2026, 12, 6)); // domingo: 9h em duas linhas, 11h em outra
+        assertEquals("09:00 às 11:00 ou 11:00 às 13:00, conforme a modalidade e a categoria", bean.getHorarioResumo());
+        assertNull(bean.getHorarioDoDiaTexto());
+        bean.getDto().setModalidade(Modalidade.FUTSAL);
+        bean.getDto().setCategoria(Categoria.MASTER);
+        assertEquals("11:00 às 13:00", bean.getHorarioResumo());
+
+        bean.getDto().setData(LocalDate.of(2026, 12, 7)); // segunda: fora da agenda
+        assertEquals("Seu time não joga nesse dia, conforme o cadastro", bean.getHorarioResumo());
+        assertNull(bean.getHorarioDoDiaTexto());
+    }
+
+    @Test
     void trocarModalidadeLimpaCategoriaSemHorarioEEscondeModalidadeSemAgenda() {
         var opcoes = opcoes(MandoPartida.VISITANTE);
         opcoes.setModalidades(List.of(Modalidade.FUTEBOL_CAMPO, Modalidade.FUTSAL, Modalidade.FUTEBOL_SOCIETY));
