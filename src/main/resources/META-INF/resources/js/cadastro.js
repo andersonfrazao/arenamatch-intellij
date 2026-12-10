@@ -45,6 +45,38 @@
         window.jQuery(document).on('pfAjaxComplete', esconderDetalheRepetido);
     }
 
+    /* Escudo do time (ARENA-107). No PrimeFaces 14, allowTypes/sizeLimit do
+       p:fileUpload só valem no navegador com a validação no cliente ligada, e ela
+       está desligada no projeto. Sem isto, qualquer arquivo subia e, acima do limite
+       do Tomcat, a tela travava no progresso. A regra real continua no EscudoTimeService. */
+    var ESCUDO_EXTENSOES = /\.(jpe?g|png|webp)$/i;
+    var ESCUDO_TIPOS = /^image\/(jpeg|png|webp)$/i;
+    var ESCUDO_TAMANHO_MAXIMO = 2 * 1024 * 1024;
+
+    function avisarErro(titulo, detalhe) {
+        var avisos = window.PrimeFaces && PrimeFaces.widgets.avisosCadastro;
+        if (avisos) {
+            avisos.show([{ summary: titulo, detail: detalhe, severity: 'error' }]);
+        }
+    }
+
+    /* onAdd do p:fileUpload: só chama callback (que envia) se o arquivo for válido. */
+    window.cadastroValidarEscudo = function (arquivo, callback) {
+        var nome = arquivo && arquivo.name ? arquivo.name : '';
+        var tipo = arquivo && arquivo.type ? arquivo.type : '';
+        var erro = null;
+        if (!ESCUDO_EXTENSOES.test(nome) || (tipo && !ESCUDO_TIPOS.test(tipo))) {
+            erro = 'Envie uma imagem JPG, PNG ou WEBP.';
+        } else if (arquivo.size > ESCUDO_TAMANHO_MAXIMO) {
+            erro = 'O escudo deve ter no máximo 2 MB.';
+        }
+        if (erro) {
+            avisarErro('Escudo não enviado', erro + (nome ? ' Arquivo escolhido: ' + nome + '.' : ''));
+            return;
+        }
+        callback(arquivo);
+    };
+
     /* As mensagens flutuam no topo (p:growl). Quando há campo com erro fora da
        tela, traz o primeiro para o meio da tela, sem abrir o teclado. */
     window.cadastroMostrarMensagens = function () {
@@ -61,8 +93,55 @@
 
     /* Depois de Próximo/Voltar: etapa nova começa do topo, com o foco no
        título; se a etapa não mudou (validação), mostra o primeiro campo com erro. */
+    /* Números das etapas clicáveis. Para pular etapas, anda uma de cada vez com
+       o mesmo next()/back() dos botões, para que cada etapa passe pelas mesmas
+       validações do Próximo (campos obrigatórios e regras do servidor). */
+    var ORDEM_ETAPAS = ['responsavel', 'time', 'agenda'];
+    var etapaDestino = null;
+    var etapaAntesDoPasso = null;
+
+    function darPassoAteDestino() {
+        etapaAntesDoPasso = etapaAtual();
+        var atual = ORDEM_ETAPAS.indexOf(etapaAntesDoPasso);
+        var destino = ORDEM_ETAPAS.indexOf(etapaDestino);
+        var assistente = window.PF ? PF('wiz') : null;
+        if (!assistente || atual < 0 || destino < 0 || atual === destino) {
+            etapaDestino = null;
+            return;
+        }
+        if (destino > atual) {
+            assistente.next();
+        } else {
+            assistente.back();
+        }
+    }
+
+    window.cadastroIrParaEtapa = function (etapa) {
+        if (etapaDestino || etapa === etapaAtual()) {
+            return;
+        }
+        etapaDestino = etapa;
+        darPassoAteDestino();
+    };
+
     window.cadastroAposNavegar = function () {
         var etapa = etapaAtual();
+        if (etapaDestino) {
+            if (etapa !== etapaDestino && etapa !== etapaAntesDoPasso) {
+                /* Andou uma etapa e ainda não chegou. O widget só atualiza a etapa
+                   atual depois deste oncomplete, por isso o próximo passo vai no setTimeout. */
+                setTimeout(darPassoAteDestino, 0);
+                return;
+            }
+            etapaDestino = null;
+            if (etapa === etapaAntesDoPasso) {
+                /* Parou numa validação, talvez numa etapa intermediária: mostra o erro. */
+                etapaAnterior = etapa;
+                window.cadastroMostrarMensagens();
+                return;
+            }
+            /* Chegou: segue o tratamento normal abaixo (topo da etapa e foco no título). */
+        }
         if (etapa && etapa !== etapaAnterior) {
             etapaAnterior = etapa;
             var cartao = document.getElementById('cadCartao');

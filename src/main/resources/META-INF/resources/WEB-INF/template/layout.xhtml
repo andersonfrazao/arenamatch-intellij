@@ -100,14 +100,15 @@
 
                 <div class="am-team-box">
                     <div class="am-team-identity mb-3">
-                        <div class="am-team-shield">
+                        <h:link outcome="/cadastro" styleClass="am-team-shield am-team-shield-link" title="Meus dados"
+                                pt:aria-label="Meus dados">
                             <h:graphicImage value="#{dashboardBean.time.escudo}"
                                             rendered="#{not empty dashboardBean.time.escudo}"
                                             alt="Escudo do time"/>
                             <h:panelGroup rendered="#{empty dashboardBean.time.escudo}">
                                 <i class="fas fa-shield-alt text-xl" aria-hidden="true"></i>
                             </h:panelGroup>
-                        </div>
+                        </h:link>
                         <div class="am-team-text">
                             <div class="am-team-user am-text-break">#{sessaoBean.usuarioLogado.nome}</div>
                             <div class="am-team-name am-truncate" title="#{dashboardBean.time.nome}">#{dashboardBean.time.nome}</div>
@@ -117,7 +118,7 @@
                     <div class="am-plan-card">
                         <div class="am-plan-line">
                             <span class="am-plan-badge #{sessaoBean.planoCssClass}">
-                                <i class="fas fa-crown" aria-hidden="true"></i> Plano: #{sessaoBean.planoAssinaturaLabel}
+                                <i class="fas fa-crown" aria-hidden="true"></i><span class="am-plan-badge-parte">Plano:</span> <span class="am-plan-badge-parte">#{sessaoBean.planoAssinaturaLabel}</span>
                             </span>
                             <h:panelGroup styleClass="am-plan-days" rendered="#{not sessaoBean.planoPagoAtivo}">#{sessaoBean.resumoPlano}</h:panelGroup>
                         </div>
@@ -202,14 +203,15 @@
                     </div>
 
                     <div class="am-mobile-team">
-                        <div class="am-team-shield">
+                        <h:link outcome="/cadastro" styleClass="am-team-shield am-team-shield-link" title="Meus dados"
+                                pt:aria-label="Meus dados">
                             <h:graphicImage value="#{dashboardBean.time.escudo}"
                                             rendered="#{not empty dashboardBean.time.escudo}"
                                             alt="Escudo do time"/>
                             <h:panelGroup rendered="#{empty dashboardBean.time.escudo}">
                                 <i class="fas fa-shield-alt" aria-hidden="true"></i>
                             </h:panelGroup>
-                        </div>
+                        </h:link>
                         <div class="am-team-text">
                             <div class="am-team-name text-sm" title="#{dashboardBean.time.nome}">#{dashboardBean.time.nome}</div>
                             <div class="am-team-user text-xs font-semibold" title="#{sessaoBean.usuarioLogado.nome}">
@@ -217,7 +219,7 @@
                             </div>
                             <div class="am-mobile-plan">
                                 <span class="am-plan-badge #{sessaoBean.planoCssClass}">
-                                    <i class="fas fa-crown" aria-hidden="true"></i> Plano: #{sessaoBean.planoAssinaturaLabel}
+                                    <i class="fas fa-crown" aria-hidden="true"></i><span class="am-plan-badge-parte">Plano:</span> <span class="am-plan-badge-parte">#{sessaoBean.planoAssinaturaLabel}</span>
                                 </span>
                                 <h:panelGroup styleClass="am-plan-days" rendered="#{not sessaoBean.planoPagoAtivo}">#{sessaoBean.resumoPlano}</h:panelGroup>
                             </div>

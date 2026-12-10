@@ -36,20 +36,30 @@
                     </h:panelGroup>
 
                     <ol class="cad-passos" aria-label="Etapas do cadastro">
-                        <li class="cad-passo #{cadastroBean.stepAtual == 'responsavel' ? 'is-atual' : 'is-feito'}"
-                            aria-current="#{cadastroBean.stepAtual == 'responsavel' ? 'step' : 'false'}">
-                            <span class="cad-passo-numero" aria-hidden="true">1</span>
-                            <span class="cad-passo-rotulo">Representante</span>
+                        <!-- Cada número leva à etapa, passando pelas validações do Próximo (js/cadastro.js). -->
+                        <li class="cad-passo #{cadastroBean.stepAtual == 'responsavel' ? 'is-atual' : 'is-feito'}">
+                            <button type="button" class="cad-passo-botao" onclick="cadastroIrParaEtapa('responsavel');"
+                                    title="Ir para a etapa 1: Representante"
+                                    aria-current="#{cadastroBean.stepAtual == 'responsavel' ? 'step' : 'false'}">
+                                <span class="cad-passo-numero" aria-hidden="true">1</span>
+                                <span class="cad-passo-rotulo"><span class="am-sr-only">Etapa 1: </span>Representante</span>
+                            </button>
                         </li>
-                        <li class="cad-passo #{cadastroBean.stepAtual == 'time' ? 'is-atual' : (cadastroBean.stepAtual == 'agenda' ? 'is-feito' : '')}"
-                            aria-current="#{cadastroBean.stepAtual == 'time' ? 'step' : 'false'}">
-                            <span class="cad-passo-numero" aria-hidden="true">2</span>
-                            <span class="cad-passo-rotulo">Time</span>
+                        <li class="cad-passo #{cadastroBean.stepAtual == 'time' ? 'is-atual' : (cadastroBean.stepAtual == 'agenda' ? 'is-feito' : '')}">
+                            <button type="button" class="cad-passo-botao" onclick="cadastroIrParaEtapa('time');"
+                                    title="Ir para a etapa 2: Time"
+                                    aria-current="#{cadastroBean.stepAtual == 'time' ? 'step' : 'false'}">
+                                <span class="cad-passo-numero" aria-hidden="true">2</span>
+                                <span class="cad-passo-rotulo"><span class="am-sr-only">Etapa 2: </span>Time</span>
+                            </button>
                         </li>
-                        <li class="cad-passo #{cadastroBean.stepAtual == 'agenda' ? 'is-atual' : ''}"
-                            aria-current="#{cadastroBean.stepAtual == 'agenda' ? 'step' : 'false'}">
-                            <span class="cad-passo-numero" aria-hidden="true">3</span>
-                            <span class="cad-passo-rotulo">Agenda</span>
+                        <li class="cad-passo #{cadastroBean.stepAtual == 'agenda' ? 'is-atual' : ''}">
+                            <button type="button" class="cad-passo-botao" onclick="cadastroIrParaEtapa('agenda');"
+                                    title="Ir para a etapa 3: Agenda"
+                                    aria-current="#{cadastroBean.stepAtual == 'agenda' ? 'step' : 'false'}">
+                                <span class="cad-passo-numero" aria-hidden="true">3</span>
+                                <span class="cad-passo-rotulo"><span class="am-sr-only">Etapa 3: </span>Agenda</span>
+                            </button>
                         </li>
                     </ol>
                 </h:panelGroup>
@@ -154,10 +164,10 @@
                                                       label="Escolher escudo"
                                                       uploadLabel="Enviar"
                                                       cancelLabel="Cancelar"
+                                                      accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
                                                       allowTypes="/(\.|\/)(jpg|jpeg|png|webp)$/"
                                                       sizeLimit="2097152"
-                                                      invalidFileMessage="Envie uma imagem JPG, PNG ou WEBP."
-                                                      invalidSizeMessage="O escudo deve ter no maximo 2 MB."
+                                                      onAdd="cadastroValidarEscudo(file, callback);"
                                                       update="painelEscudo :formCadastro:msgs"/>
                                         </div>
                                     </h:panelGroup>
@@ -424,7 +434,7 @@
 
                 <!-- Todas as mensagens do cadastro flutuam no topo da tela, para serem vistas sem
                      rolar, onde quer que estejam o campo ou o botão (pedido da homologação). -->
-                <p:growl id="msgs" showDetail="true" life="12000"/>
+                <p:growl id="msgs" widgetVar="avisosCadastro" showDetail="true" life="12000"/>
 
                 <h:panelGroup id="wizardFooter" layout="block" styleClass="cad-rodape">
                     <p:commandButton value="Voltar" onclick="PF('wiz').back()" type="button"
@@ -518,6 +528,6 @@
         </h:form>
         </div>
 
-        <script src="#{request.contextPath}/js/cadastro.js?v=99"></script>
+        <script src="#{request.contextPath}/js/cadastro.js?v=106"></script>
     </ui:define>
 </ui:composition>
