@@ -283,6 +283,14 @@
     .adm-edicao--vazia { display: block; }
 }
 
+/* ARENA-119: atalho da edição do usuário para a tela de Assinaturas. */
+.adm-link-assinatura {
+    justify-content: flex-start;
+    gap: var(--am-space-2);
+    color: var(--am-color-accent-soft);
+    font-weight: 700;
+}
+
 /* ARENA-110/119: p:datePicker com ícone (Estender teste, filtros das notas), como em css/busca.css:
    campo e botão lado a lado; o painel do calendário fica fora do flex (posição absoluta). */
 .am-ui .adm-secao .ui-calendar.ui-trigger-calendar {

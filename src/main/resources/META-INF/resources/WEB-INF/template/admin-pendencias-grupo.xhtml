@@ -1,0 +1,38 @@
+<ui:composition xmlns="http://www.w3.org/1999/xhtml"
+                xmlns:h="http://xmlns.jcp.org/jsf/html"
+                xmlns:f="http://xmlns.jcp.org/jsf/core"
+                xmlns:ui="http://xmlns.jcp.org/jsf/facelets"
+                xmlns:p="http://primefaces.org/ui"
+                xmlns:pt="http://xmlns.jcp.org/jsf/passthrough">
+    <!-- Um grupo da tela "Pendências de pagamento" (ARENA-119). Parâmetros: titulo, itens, reprocessavel. -->
+    <section class="am-card adm-secao assinatura-pendencia">
+        <h3 class="adm-titulo">#{titulo} <span class="am-chip #{empty itens ? 'am-chip--success' : 'am-chip--warning'}">#{empty itens ? 0 : itens.size()}</span></h3>
+        <ui:fragment rendered="#{empty itens}">
+            <p class="adm-sub">Nada pendente.</p>
+        </ui:fragment>
+        <ul class="assinatura-lista">
+            <ui:repeat value="#{itens}" var="i">
+                <li class="assinatura-item">
+                    <div class="min-w-0">
+                        <strong class="assinatura-item-titulo am-text-break">#{i.titulo}</strong>
+                        <span class="assinatura-meta am-text-break">#{i.detalhe}
+                            #{i.desde ne null ? ' · desde '.concat(adminAssinaturaBean.dataHora(i.desde)) : ''}
+                            #{i.tentativas ne null ? ' · ' += i.tentativas += ' tentativa(s)' : ''}</span>
+                    </div>
+                    <div class="assinatura-item-acoes">
+                        <ui:fragment rendered="#{i.usuarioId ne null}">
+                            <h:link outcome="/admin-assinaturas" value="Ver usuário" styleClass="assinatura-link am-touch">
+                                <f:param name="usuario" value="#{i.usuarioId}"/>
+                            </h:link>
+                        </ui:fragment>
+                        <ui:fragment rendered="#{reprocessavel}">
+                            <p:commandButton value="Reprocessar" icon="fas fa-redo" action="#{adminAssinaturaBean.reprocessar(i)}"
+                                             process="@this" update=":formAssinaturas:abas:painelPendencias :formAssinaturas:msgs"
+                                             styleClass="ui-button-sm ui-button-outlined"/>
+                        </ui:fragment>
+                    </div>
+                </li>
+            </ui:repeat>
+        </ul>
+    </section>
+</ui:composition>
