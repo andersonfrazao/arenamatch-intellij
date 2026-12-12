@@ -48,7 +48,7 @@
         </p:idleMonitor>
     </h:form>
 
-    <h:panelGroup layout="block" styleClass="#{sessaoBean.logado ? 'am-layout' : 'am-layout-login'}">
+    <h:panelGroup layout="block" styleClass="#{sessaoBean.logado ? (sessaoBean.admin ? 'am-layout am-layout--admin' : 'am-layout') : 'am-layout-login'}">
 
         <h:panelGroup rendered="#{sessaoBean.logado}">
             <aside class="am-sidebar" aria-label="Menu lateral">
@@ -61,6 +61,17 @@
                     </div>
                 </div>
 
+                <!-- ARENA-121: a conta ADMIN só administra; o menu dela tem só o painel. -->
+                <ui:fragment rendered="#{sessaoBean.admin}">
+                    <nav class="am-nav flex-grow-1" aria-label="Menu da administração">
+                        <h:link outcome="/admin" styleClass="#{view.viewId eq '/admin.xhtml' ? 'active' : ''}"
+                                pt:aria-current="#{view.viewId eq '/admin.xhtml' ? 'page' : 'false'}">
+                            <i class="fas fa-user-shield am-nav-icon" aria-hidden="true"></i> Painel administrativo
+                        </h:link>
+                    </nav>
+                </ui:fragment>
+
+                <ui:fragment rendered="#{not sessaoBean.admin}">
                 <nav class="am-nav" aria-label="Menu principal">
                     <h:link outcome="/minha-agenda" styleClass="#{view.viewId eq '/minha-agenda.xhtml' ? 'active' : ''}"
                             pt:aria-current="#{view.viewId eq '/minha-agenda.xhtml' ? 'page' : 'false'}">
@@ -97,8 +108,19 @@
                         <ui:param name="comSair" value="false"/>
                     </ui:include>
                 </nav>
+                </ui:fragment>
 
                 <div class="am-team-box">
+                    <ui:fragment rendered="#{sessaoBean.admin}">
+                        <div class="am-team-identity mb-3">
+                            <span class="am-team-shield" aria-hidden="true"><i class="fas fa-user-shield text-xl"></i></span>
+                            <div class="am-team-text">
+                                <div class="am-team-user am-text-break">#{sessaoBean.usuarioLogado.nome}</div>
+                                <div class="am-team-mando">Administrador</div>
+                            </div>
+                        </div>
+                    </ui:fragment>
+                    <ui:fragment rendered="#{not sessaoBean.admin}">
                     <div class="am-team-identity mb-3">
                         <h:link outcome="/cadastro" styleClass="am-team-shield am-team-shield-link" title="Meus dados"
                                 pt:aria-label="Meus dados">
@@ -134,6 +156,7 @@
                             </h:panelGroup>
                         </h:panelGroup>
                     </div>
+                    </ui:fragment>
                     <h:form>
                         <p:commandLink action="#{sessaoBean.logout}" ajax="false" styleClass="am-logout am-logout--block">
                             <i class="fas fa-sign-out-alt" aria-hidden="true"></i> Sair do App
@@ -145,7 +168,7 @@
 
         <main class="am-main">
 
-            <h:panelGroup rendered="#{sessaoBean.logado}">
+            <h:panelGroup rendered="#{sessaoBean.logado and not sessaoBean.admin}">
             <h:form>
                 <!-- Atualizam só o contador do sino e o painel de notificações, nunca a página
                      inteira: recriar o conteúdo deixava o sino lento (principalmente no celular)
@@ -179,6 +202,7 @@
                     </div>
 
                     <div class="am-topbar-actions">
+                        <ui:fragment rendered="#{not sessaoBean.admin}">
                         <span class="am-pill am-topbar-plan-pill">
                             <i class="fas fa-crown" aria-hidden="true"></i>
                             Plano: <b>#{sessaoBean.planoAssinaturaLabel}</b>
@@ -203,6 +227,7 @@
                                               rendered="#{notificacaoBean.totalNotificacoes > 0}"/>
                             </h:panelGroup>
                         </button>
+                        </ui:fragment>
 
                         <h:form styleClass="am-topbar-logout">
                             <p:commandLink action="#{sessaoBean.logout}" ajax="false" styleClass="am-logout" title="Sair do App">
@@ -212,6 +237,17 @@
                         </h:form>
                     </div>
 
+                    <ui:fragment rendered="#{sessaoBean.admin}">
+                        <div class="am-mobile-team">
+                            <span class="am-team-shield" aria-hidden="true"><i class="fas fa-user-shield"></i></span>
+                            <div class="am-team-text">
+                                <div class="am-team-name text-sm">#{sessaoBean.usuarioLogado.nome}</div>
+                                <div class="am-team-user text-xs font-semibold">Administrador</div>
+                            </div>
+                        </div>
+                    </ui:fragment>
+
+                    <ui:fragment rendered="#{not sessaoBean.admin}">
                     <div class="am-mobile-team">
                         <h:link outcome="/cadastro" styleClass="am-team-shield am-team-shield-link" title="Meus dados"
                                 pt:aria-label="Meus dados">
@@ -235,11 +271,12 @@
                             </div>
                         </div>
                     </div>
+                    </ui:fragment>
                 </h:panelGroup>
 
                 <div id="am-conteudo" tabindex="-1" class="#{sessaoBean.logado ? 'am-content-area' : ''}">
 
-                    <h:panelGroup id="painelNotificacoes" layout="block" rendered="#{sessaoBean.logado}">
+                    <h:panelGroup id="painelNotificacoes" layout="block" rendered="#{sessaoBean.logado and not sessaoBean.admin}">
                         <section class="am-notif-panel" id="amNotifPanel" tabindex="-1" aria-labelledby="amNotifTitulo">
                             <div class="am-notif-header">
                                 <h2 class="am-notif-heading" id="amNotifTitulo">
@@ -445,6 +482,8 @@
     </h:panelGroup>
 
     <h:panelGroup rendered="#{sessaoBean.logado}">
+        <!-- ARENA-121: sem barra inferior para o ADMIN (o painel tem uma única página). -->
+        <ui:fragment rendered="#{not sessaoBean.admin}">
         <nav class="am-bottom-nav" aria-label="Menu principal">
             <h:link outcome="/minha-agenda" styleClass="am-b-item #{view.viewId eq '/minha-agenda.xhtml' ? 'active' : ''}"
                     pt:aria-current="#{view.viewId eq '/minha-agenda.xhtml' ? 'page' : 'false'}">
@@ -472,7 +511,7 @@
             </h:panelGroup>
             <!-- "Mais" (ARENA-105): Recursos PRO e PREMIUM, Conta e suporte e Sair ficam no painel abaixo. -->
             <button type="button" id="amMaisBtn"
-                    class="am-b-item am-b-mais #{view.viewId eq '/cadastro.xhtml' or view.viewId eq '/fale-conosco.xhtml' or view.viewId eq '/admin.xhtml' or view.viewId eq '/vinculos.xhtml' or view.viewId eq '/gestao-time.xhtml' or view.viewId eq '/partidas-gestao.xhtml' or view.viewId eq '/estatisticas-gestao.xhtml' or view.viewId eq '/estatisticas-jogador.xhtml' ? 'active' : ''}"
+                    class="am-b-item am-b-mais #{view.viewId eq '/cadastro.xhtml' or view.viewId eq '/fale-conosco.xhtml' or view.viewId eq '/vinculos.xhtml' or view.viewId eq '/gestao-time.xhtml' or view.viewId eq '/partidas-gestao.xhtml' or view.viewId eq '/estatisticas-gestao.xhtml' or view.viewId eq '/estatisticas-jogador.xhtml' ? 'active' : ''}"
                     aria-expanded="false" aria-controls="amMaisPainel">
                 <i class="fas fa-bars am-b-icon" aria-hidden="true"></i><span>Mais</span>
             </button>
@@ -494,6 +533,7 @@
                 </ui:include>
             </nav>
         </div>
+        </ui:fragment>
 
         <script src="#{request.contextPath}/js/layout.js?v=106"></script>
     </h:panelGroup>

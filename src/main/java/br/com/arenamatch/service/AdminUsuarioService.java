@@ -59,12 +59,13 @@ public class AdminUsuarioService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Nao e permitido alterar o proprio usuario pela tela administrativa.");
         }
 
-        try {
-            if (dto.getPerfil() == null) {
-                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Perfil do usuario deve ser informado.");
-            }
+        // ARENA-121: o perfil não muda pela tela administrativa. Contas ADMIN são criadas
+        // por script no banco; promover um time a ADMIN daria acesso sem plano.
+        if (dto.getPerfil() != null && dto.getPerfil() != usuario.getPerfil()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "O perfil do usuario nao pode ser alterado pela tela administrativa.");
+        }
 
-            usuario.setPerfil(dto.getPerfil());
+        try {
             usuario.setStatusUsuario(dto.getStatusUsuario());
             usuario.setPlanoAssinatura(dto.getPlanoAssinatura());
             usuario.setStatusPagamento(dto.getStatusPagamento());

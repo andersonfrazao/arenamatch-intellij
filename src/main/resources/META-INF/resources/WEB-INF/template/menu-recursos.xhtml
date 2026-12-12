@@ -116,10 +116,6 @@
                 pt:aria-current="#{view.viewId eq '/fale-conosco.xhtml' ? 'page' : 'false'}">
             <i class="fas fa-headset am-menu-recurso-icone" aria-hidden="true"></i><span>Fale Conosco</span>
         </h:link>
-        <h:link outcome="/admin" rendered="#{sessaoBean.admin}" styleClass="am-menu-recurso am-menu-link #{view.viewId eq '/admin.xhtml' ? 'active' : ''}"
-                pt:aria-current="#{view.viewId eq '/admin.xhtml' ? 'page' : 'false'}">
-            <i class="fas fa-user-shield am-menu-recurso-icone" aria-hidden="true"></i><span>Admin</span>
-        </h:link>
         <ui:fragment rendered="#{comSair}">
             <h:form styleClass="am-menu-form">
                 <p:commandLink action="#{sessaoBean.logout}" ajax="false" styleClass="am-menu-recurso am-menu-link am-menu-link--sair">

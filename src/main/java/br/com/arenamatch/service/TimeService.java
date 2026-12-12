@@ -31,7 +31,6 @@ import br.com.arenamatch.dto.TimeSimplesDTO;
 import br.com.arenamatch.entity.Partida;
 import br.com.arenamatch.entity.Time;
 import br.com.arenamatch.entity.Usuario;
-import br.com.arenamatch.enums.Perfil;
 import br.com.arenamatch.enums.StatusUsuario;
 import br.com.arenamatch.repository.PartidaExternaRepository;
 import br.com.arenamatch.repository.PartidaRepository;
@@ -285,10 +284,7 @@ public class TimeService {
                 .orElseThrow(() -> new ResponseStatusException(
                         HttpStatus.UNAUTHORIZED, "Usuario autenticado nao encontrado."));
 
-        if (Perfil.ADMIN.equals(usuario.getPerfil())) {
-            return usuario;
-        }
-
+        // ARENA-121: sem atalho para o ADMIN; o acesso PRO depende só do plano.
         usuario = assinaturaService.atualizarTrialExpirado(usuario);
         if (!assinaturaService.temAcessoCompleto(usuario)) {
             throw new ResponseStatusException(

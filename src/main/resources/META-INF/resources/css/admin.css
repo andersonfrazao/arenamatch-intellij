@@ -167,6 +167,18 @@
 
 .adm-usuario .ui-button { width: 100%; }
 
+/* Valor que não se edita na tela (ARENA-121: perfil). Mesma altura de um campo. */
+.adm-campo-fixo {
+    display: flex;
+    align-items: center;
+    min-height: var(--am-touch-target);
+    padding: var(--am-space-2) var(--am-space-3);
+    border: 1px dashed var(--am-color-border);
+    border-radius: var(--am-radius-sm);
+    color: var(--am-color-text-muted);
+    font-weight: 700;
+}
+
 /* --- Edição ---
    Sem usuário escolhido, o cartão de instrução só aparece com a edição ao
    lado da lista (>= 1200px); no celular ele só ocuparia espaço. */

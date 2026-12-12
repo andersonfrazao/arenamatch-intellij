@@ -176,6 +176,9 @@ class RegistroPartidaBeanTest {
                 horario(DayOfWeek.SUNDAY, Modalidade.FUTSAL, Categoria.MASTER, 11)));
         RegistroPartidaBean bean = iniciar(opcoes);
         assertNull(bean.getDto().getModalidade(), "duas modalidades: nada escolhido ainda");
+        // O bean já preenche a data de hoje quando é um dia da agenda (sábado ou domingo aqui);
+        // limpa para o teste não depender do dia em que roda.
+        bean.getDto().setData(null);
         assertEquals("Escolha a data do jogo", bean.getHorarioResumo());
 
         bean.getDto().setData(LocalDate.of(2026, 12, 5)); // sábado: um só horário, sem modalidade/categoria

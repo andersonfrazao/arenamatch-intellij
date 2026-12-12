@@ -65,11 +65,14 @@ class SessaoBeanMenuRecursosTest {
     }
 
     @Test
-    void adminVeRecursosProAtivados() {
-        SessaoBean sessao = sessao(PlanoAssinatura.TRIAL, StatusPagamento.TRIAL, LocalDateTime.now().plusDays(10));
+    void adminNaoGanhaAcessoProPeloPerfil() {
+        // ARENA-121: vale só o plano, como para qualquer usuário.
+        SessaoBean sessao = sessao(PlanoAssinatura.BASICO, StatusPagamento.EXPIRADO, null);
         sessao.getUsuarioLogado().setPerfil(Perfil.ADMIN);
 
-        assertEquals("ATIVADO", sessao.getEstadoRecursosPro());
+        assertEquals("BLOQUEADO", sessao.getEstadoRecursosPro());
+        assertFalse(sessao.isAcessoCompleto());
+        assertTrue(sessao.isAdmin());
     }
 
     @Test
