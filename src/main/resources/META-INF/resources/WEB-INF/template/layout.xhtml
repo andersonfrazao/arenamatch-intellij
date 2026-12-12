@@ -147,15 +147,20 @@
 
             <h:panelGroup rendered="#{sessaoBean.logado}">
             <h:form>
+                <!-- Atualizam só o contador do sino e o painel de notificações, nunca a página
+                     inteira: recriar o conteúdo deixava o sino lento (principalmente no celular)
+                     e apagava o que o usuário estivesse digitando quando chegava uma notificação. -->
                 <p:remoteCommand name="atualizarSininhoAjax"
                          action="#{notificacaoBean.carregarNotificacoes}"
-                         update="painelNotificacoesGlobais"
+                         process="@this"
+                         update=":sinoContador :sinoContadorLeitor :painelNotificacoes"
                          global="false" />
                 <p:remoteCommand name="atualizarSininhoAoAbrirAjax"
                          action="#{notificacaoBean.carregarNotificacoes}"
-                         update="painelNotificacoesGlobais"
+                         process="@this"
+                         update=":sinoContador :sinoContadorLeitor :painelNotificacoes"
                          global="false"
-                         oncomplete="abrirPainelNotificacoes();" />
+                         oncomplete="notificacoesAtualizadas();" />
                 <p:remoteCommand name="atualizarChatMenuAjax"
                          action="#{sessaoBean.atualizarNotificacoesChat}"
                          update="@([id$=painelChatMenuDesktop]) @([id$=painelChatMenuMobile])"
@@ -185,13 +190,18 @@
                                 title="Ver notificações">
                             <span class="am-bell-icon" aria-hidden="true">
                                 <i class="far fa-bell"></i>
-                                <h:panelGroup rendered="#{notificacaoBean.totalNotificacoes > 0}">
-                                    <span class="am-badge-total">#{notificacaoBean.totalNotificacoes}</span>
+                                <h:panelGroup id="sinoContador">
+                                    <h:panelGroup rendered="#{notificacaoBean.totalNotificacoes > 0}">
+                                        <span class="am-badge-total">#{notificacaoBean.totalNotificacoes}</span>
+                                    </h:panelGroup>
                                 </h:panelGroup>
                             </span>
                             <span class="am-bell-label">Notificações</span>
                             <span class="am-bell-hint">Convites de jogos e placares</span>
-                            <h:panelGroup styleClass="am-sr-only" rendered="#{notificacaoBean.totalNotificacoes > 0}">: #{notificacaoBean.totalNotificacoes} pendentes</h:panelGroup>
+                            <h:panelGroup id="sinoContadorLeitor" styleClass="am-sr-only">
+                                <h:outputText value=": #{notificacaoBean.totalNotificacoes} pendentes"
+                                              rendered="#{notificacaoBean.totalNotificacoes > 0}"/>
+                            </h:panelGroup>
                         </button>
 
                         <h:form styleClass="am-topbar-logout">
@@ -229,7 +239,7 @@
 
                 <div id="am-conteudo" tabindex="-1" class="#{sessaoBean.logado ? 'am-content-area' : ''}">
 
-                    <h:panelGroup rendered="#{sessaoBean.logado}">
+                    <h:panelGroup id="painelNotificacoes" layout="block" rendered="#{sessaoBean.logado}">
                         <section class="am-notif-panel" id="amNotifPanel" tabindex="-1" aria-labelledby="amNotifTitulo">
                             <div class="am-notif-header">
                                 <h2 class="am-notif-heading" id="amNotifTitulo">
@@ -485,7 +495,7 @@
             </nav>
         </div>
 
-        <script src="#{request.contextPath}/js/layout.js?v=105"></script>
+        <script src="#{request.contextPath}/js/layout.js?v=106"></script>
     </h:panelGroup>
 
     <p:ajaxStatus onstart="PF('statusDialog').show()" onsuccess="PF('statusDialog').hide()" />

@@ -37,7 +37,18 @@
         }
     }
 
-    // Chamada pelo p:remoteCommand atualizarSininhoAoAbrirAjax (oncomplete).
+    var atualizandoNotificacoes = false;
+
+    function focarPainel(p) {
+        try {
+            p.focus({ preventScroll: true });
+        } catch (e) {
+            p.focus();
+        }
+    }
+
+    // Abre na hora, com o conteúdo que já está na tela; a lista é atualizada
+    // em seguida pelo Ajax (ver o clique no sino).
     window.abrirPainelNotificacoes = function () {
         painelAberto = true;
         aplicarEstado();
@@ -46,10 +57,17 @@
             return;
         }
         p.scrollIntoView({ behavior: movimentoReduzido ? "auto" : "smooth", block: "start" });
-        try {
-            p.focus({ preventScroll: true });
-        } catch (e) {
-            p.focus();
+        focarPainel(p);
+    };
+
+    // oncomplete do p:remoteCommand atualizarSininhoAoAbrirAjax: o painel foi
+    // recriado; devolve o foco a ele se continuar aberto.
+    window.notificacoesAtualizadas = function () {
+        atualizandoNotificacoes = false;
+        aplicarEstado();
+        var p = painel();
+        if (painelAberto && p) {
+            focarPainel(p);
         }
     };
 
@@ -77,10 +95,13 @@
             return;
         }
 
-        if (typeof window.atualizarSininhoAoAbrirAjax === "function") {
+        // Abre antes de buscar: no celular, esperar a resposta do servidor dava a
+        // impressão de que o toque não tinha funcionado.
+        window.abrirPainelNotificacoes();
+
+        if (!atualizandoNotificacoes && typeof window.atualizarSininhoAoAbrirAjax === "function") {
+            atualizandoNotificacoes = true;
             window.atualizarSininhoAoAbrirAjax();
-        } else {
-            window.abrirPainelNotificacoes();
         }
     });
 
@@ -95,10 +116,14 @@
         window.fecharPainelNotificacoes(true);
     });
 
-    // O painel fica dentro de painelNotificacoesGlobais, que o Ajax recria:
-    // reaplica o estado depois de cada atualização parcial.
+    // O painel é recriado pelo Ajax (painelNotificacoes, ou painelNotificacoesGlobais
+    // nas ações das notificações): reaplica o estado depois de cada atualização parcial.
+    // Se a atualização falhar, o painel continua aberto com o conteúdo anterior.
     if (window.jQuery) {
-        window.jQuery(document).on("pfAjaxComplete", aplicarEstado);
+        window.jQuery(document).on("pfAjaxComplete", function () {
+            atualizandoNotificacoes = false;
+            aplicarEstado();
+        });
     }
 
     // Menu "Mais" da barra inferior (ARENA-105): painel com Meu Time, Vínculos,
