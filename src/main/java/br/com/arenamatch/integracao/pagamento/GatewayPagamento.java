@@ -1,0 +1,110 @@
+package br.com.arenamatch.integracao.pagamento;
+
+import br.com.arenamatch.enums.AmbientePagamento;
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Optional;
+
+/**
+ * Gateway de pagamento visto pelos Services (ARENA-113). Devolve records de domínio, nunca DTOs do
+ * Mercado Pago, o que permite trocar a implementação real pelo simulador em desenvolvimento e nos testes.
+ */
+public interface GatewayPagamento {
+
+    String STATUS_CONTRATO_PENDENTE = "pending";
+    String STATUS_CONTRATO_AUTORIZADO = "authorized";
+    String STATUS_CONTRATO_PAUSADO = "paused";
+    String STATUS_CONTRATO_CANCELADO = "cancelled";
+
+    String STATUS_FATURA_AGENDADA = "scheduled";
+    String STATUS_FATURA_PROCESSADA = "processed";
+    String STATUS_FATURA_RETENTATIVA = "recycling";
+    String STATUS_FATURA_CANCELADA = "cancelled";
+
+    String STATUS_PAGAMENTO_APROVADO = "approved";
+    String STATUS_PAGAMENTO_PENDENTE = "pending";
+    String STATUS_PAGAMENTO_EM_ANALISE = "in_process";
+    String STATUS_PAGAMENTO_RECUSADO = "rejected";
+    String STATUS_PAGAMENTO_CANCELADO = "cancelled";
+    String STATUS_PAGAMENTO_DEVOLVIDO = "refunded";
+    String STATUS_PAGAMENTO_CONTESTADO = "charged_back";
+    String STATUS_PAGAMENTO_EM_MEDIACAO = "in_mediation";
+
+    String TOPICO_PAGAMENTO = "payment";
+    String TOPICO_CONTRATO = "subscription_preapproval";
+    String TOPICO_FATURA = "subscription_authorized_payment";
+
+    /** Contrato recorrente (preapproval). */
+    record Contrato(String id, String referencia, String status, String checkoutUrl, BigDecimal valor,
+                    LocalDateTime proximaCobranca) {
+    }
+
+    /** Fatura de um ciclo do contrato (authorized_payment). */
+    record Fatura(String id, String contratoId, String status, String pagamentoId, String pagamentoStatus,
+                  LocalDateTime dataCobranca, BigDecimal valor) {
+    }
+
+    /** Uma transação (payment). */
+    record PagamentoExterno(String id, String referencia, String contratoId, String status, String statusDetalhe,
+                            BigDecimal valor, BigDecimal valorPagoComprador, String moeda, String contaRecebedora,
+                            boolean producao, String meio, Integer parcelas, LocalDateTime aprovadoEm,
+                            LocalDateTime atualizadoEm, BigDecimal valorDevolvido) {
+    }
+
+    record Devolucao(String id, String pagamentoId, String status, BigDecimal valor, String chaveIdempotencia) {
+    }
+
+    record Checkout(String id, String url, LocalDateTime expiraEm) {
+    }
+
+    record NovoContrato(String referencia, String descricao, String emailPagador, BigDecimal valor, String moeda,
+                        LocalDateTime inicioEm, String urlRetorno, String urlNotificacao) {
+    }
+
+    record NovoCheckout(String referencia, String descricao, BigDecimal valor, String moeda, boolean somentePix,
+                        LocalDateTime expiraEm, String urlRetorno, String urlNotificacao) {
+    }
+
+    Contrato criarContratoRecorrente(NovoContrato novo);
+
+    Optional<Contrato> buscarContrato(String contratoId);
+
+    Optional<Contrato> buscarContratoPorReferencia(String referencia);
+
+    void cancelarContrato(String contratoId);
+
+    Optional<Fatura> buscarFatura(String faturaId);
+
+    List<Fatura> buscarFaturasDoContrato(String contratoId);
+
+    Optional<PagamentoExterno> buscarPagamento(String pagamentoId);
+
+    List<PagamentoExterno> buscarPagamentosPorReferencia(String referencia);
+
+    List<PagamentoExterno> buscarPagamentosAlterados(LocalDateTime desde);
+
+    Checkout criarCheckoutAvulso(NovoCheckout novo);
+
+    Devolucao devolver(String pagamentoId, BigDecimal valor, String chaveIdempotencia);
+
+    List<Devolucao> buscarDevolucoes(String pagamentoId);
+
+    String contaRecebedora();
+
+    AmbientePagamento ambiente();
+
+    /** O gateway recusou a requisição (4xx): repetir igual não adianta. */
+    class RecusouException extends RuntimeException {
+        public RecusouException(String mensagem) {
+            super(mensagem);
+        }
+    }
+
+    /** Timeout, 5xx ou queda: pode tentar de novo, sempre consultando antes. */
+    class IndisponivelException extends RuntimeException {
+        public IndisponivelException(String mensagem, Throwable causa) {
+            super(mensagem, causa);
+        }
+    }
+}
