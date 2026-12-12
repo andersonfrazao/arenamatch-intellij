@@ -7,7 +7,7 @@
                 template="/WEB-INF/template/layout.xhtml">
 
     <ui:define name="tituloPagina">Minha assinatura</ui:define>
-    <ui:define name="subtituloPagina">Plano e pagamentos</ui:define>
+    <ui:define name="subtituloPagina">Plano, pagamentos e notas fiscais</ui:define>
 
     <ui:define name="conteudo">
         <!-- ARENA-114/116/110: estilos em css/assinatura.css (prefixo assinatura-). O que pode ser feito vem
@@ -183,6 +183,43 @@
                                             #{empty c.devolucao ? '' : ' · '.concat(c.devolucao)}</span>
                                     </div>
                                     <span class="am-chip #{minhaAssinaturaBean.classeCobranca(c)}">#{minhaAssinaturaBean.rotuloCobranca(c)}</span>
+                                </li>
+                            </ui:repeat>
+                        </ul>
+                    </section>
+
+                    <!-- ================= NOTAS FISCAIS ================= -->
+                    <section class="am-card assinatura-secao" aria-labelledby="assinaturaNotasTitulo">
+                        <h2 id="assinaturaNotasTitulo" class="assinatura-titulo">
+                            <i class="fas fa-file-invoice" aria-hidden="true"></i> Notas fiscais
+                        </h2>
+                        <ui:fragment rendered="#{empty minhaAssinaturaBean.notas}">
+                            <div class="am-empty">
+                                <i class="fas fa-file-invoice" aria-hidden="true"></i>
+                                <span>A nota fiscal aparece aqui depois de cada pagamento confirmado.</span>
+                            </div>
+                        </ui:fragment>
+                        <ul class="assinatura-lista">
+                            <ui:repeat value="#{minhaAssinaturaBean.notas}" var="n">
+                                <li class="assinatura-item">
+                                    <div class="min-w-0">
+                                        <strong class="assinatura-item-titulo">#{empty n.numeroNfse ? 'Nota do pagamento de '.concat(minhaAssinaturaBean.data(n.pagamentoEm)) : 'NFS-e '.concat(n.numeroNfse)}</strong>
+                                        <span class="assinatura-meta">R$ #{minhaAssinaturaBean.moeda(n.valor)} · #{minhaAssinaturaBean.rotuloNota(n)}</span>
+                                    </div>
+                                    <div class="assinatura-item-acoes">
+                                        <ui:fragment rendered="#{n.temPdf and n.status eq 'EMITIDA'}">
+                                            <p:commandButton value="PDF" icon="fas fa-file-pdf" ajax="false" styleClass="ui-button-outlined ui-button-sm"
+                                                             pt:aria-label="Baixar o PDF da nota #{n.numeroNfse}">
+                                                <p:fileDownload value="#{minhaAssinaturaBean.baixarNota(n.id, 'pdf')}"/>
+                                            </p:commandButton>
+                                        </ui:fragment>
+                                        <ui:fragment rendered="#{n.temXml and n.status eq 'EMITIDA'}">
+                                            <p:commandButton value="XML" icon="fas fa-file-code" ajax="false" styleClass="ui-button-outlined ui-button-sm"
+                                                             pt:aria-label="Baixar o XML da nota #{n.numeroNfse}">
+                                                <p:fileDownload value="#{minhaAssinaturaBean.baixarNota(n.id, 'xml')}"/>
+                                            </p:commandButton>
+                                        </ui:fragment>
+                                    </div>
                                 </li>
                             </ui:repeat>
                         </ul>

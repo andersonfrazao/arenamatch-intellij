@@ -282,3 +282,33 @@
     .adm-edicao { position: sticky; top: var(--am-space-4); }
     .adm-edicao--vazia { display: block; }
 }
+
+/* ARENA-110/119: p:datePicker com ícone (Estender teste, filtros das notas), como em css/busca.css:
+   campo e botão lado a lado; o painel do calendário fica fora do flex (posição absoluta). */
+.am-ui .adm-secao .ui-calendar.ui-trigger-calendar {
+    position: relative;
+    display: flex;
+    width: 100%;
+}
+
+.am-ui .adm-secao .ui-calendar.ui-trigger-calendar > .ui-inputfield {
+    flex: 1 1 auto;
+    min-width: 0;
+    border-top-right-radius: 0;
+    border-bottom-right-radius: 0;
+}
+
+.am-ui .adm-secao .ui-calendar.ui-trigger-calendar > .ui-datepicker-trigger {
+    flex: 0 0 auto;
+    width: var(--am-control-height);
+    border: 1px solid var(--am-color-border-strong);
+    border-top-left-radius: 0;
+    border-bottom-left-radius: 0;
+    background: #334155;
+    color: var(--am-color-text-strong);
+}
+
+.am-ui .adm-secao .ui-calendar.ui-trigger-calendar > .ui-datepicker-trigger:enabled:hover {
+    border-color: var(--am-color-accent);
+    background: #3b4c63;
+}

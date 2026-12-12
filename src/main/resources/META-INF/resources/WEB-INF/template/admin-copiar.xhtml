@@ -1,0 +1,15 @@
+<ui:composition xmlns="http://www.w3.org/1999/xhtml"
+                xmlns:ui="http://xmlns.jcp.org/jsf/facelets">
+    <!-- Linha "rótulo: valor" com botão de copiar (dados para o portal da NFS-e, ARENA-110). Parâmetros: rotulo, valor. -->
+    <div class="assinatura-portal-linha">
+        <dt>#{rotulo}</dt>
+        <dd>
+            <button type="button" class="assinatura-copiar am-touch" data-valor="#{valor}"
+                    onclick="navigator.clipboard &amp;&amp; navigator.clipboard.writeText(this.dataset.valor).then(() => { this.classList.add('is-copiado'); setTimeout(() => this.classList.remove('is-copiado'), 1500); });"
+                    aria-label="Copiar #{rotulo}">
+                <span class="am-text-break">#{empty valor ? '—' : valor}</span>
+                <i class="fas fa-copy" aria-hidden="true"></i>
+            </button>
+        </dd>
+    </div>
+</ui:composition>

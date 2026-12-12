@@ -21,14 +21,19 @@ public class AgendadorAssinaturaJobs {
     private final ExecutorOperacoesPendentes executor;
     private final VigenciaAssinaturaService vigenciaService;
     private final ReconciliacaoPagamentoService reconciliacaoService;
+    private final NotaFiscalEmissaoService emissaoService;
+    private final AdminNotaFiscalService adminNotaFiscalService;
 
     public AgendadorAssinaturaJobs(EventoGatewayService eventoGatewayService, ExecutorOperacoesPendentes executor,
                                    VigenciaAssinaturaService vigenciaService,
-                                   ReconciliacaoPagamentoService reconciliacaoService) {
+                                   ReconciliacaoPagamentoService reconciliacaoService,
+                                   NotaFiscalEmissaoService emissaoService, AdminNotaFiscalService adminNotaFiscalService) {
         this.eventoGatewayService = eventoGatewayService;
         this.executor = executor;
         this.vigenciaService = vigenciaService;
         this.reconciliacaoService = reconciliacaoService;
+        this.emissaoService = emissaoService;
+        this.adminNotaFiscalService = adminNotaFiscalService;
     }
 
     @Scheduled(fixedDelay = 5_000, initialDelay = 20_000)
@@ -55,6 +60,16 @@ public class AgendadorAssinaturaJobs {
     @Scheduled(cron = "0 0 3 * * *", zone = FUSO)
     public void reconciliacaoDiaria() {
         rodar("reconciliacao diaria", reconciliacaoService::reconciliarDiario);
+    }
+
+    @Scheduled(cron = "0 15 * * * *", zone = FUSO)
+    public void filaNotasFiscais() {
+        rodar("fila de notas fiscais", emissaoService::enfileirarPendentes);
+    }
+
+    @Scheduled(cron = "0 0 8 * * *", zone = FUSO)
+    public void alertaNotasPendentes() {
+        rodar("alerta de notas pendentes", adminNotaFiscalService::alertarPendentes);
     }
 
     private void rodar(String nome, Runnable job) {

@@ -48,7 +48,8 @@ public class FiltroAutenticacao implements Filter {
                 || isApiInterna || url.contains("senha") || url.contains("recuperar");
         // 3. VERIFICAÇÃO DE SESSÃO
         boolean isLogado = (session != null && session.getAttribute("usuarioAutenticado") != null);
-        boolean isAdminPage = url.endsWith("admin.xhtml");
+        // ARENA-110/119: o painel tem mais de uma página (admin, admin-assinaturas, admin-notas-fiscais).
+        boolean isAdminPage = url.matches(".*/admin(-[a-z-]+)?\\.xhtml$");
         boolean isUsuarioAdmin = isUsuarioAdmin(session);
 
         if (isAdminPage && !isUsuarioAdmin) {

@@ -61,12 +61,16 @@
                     </div>
                 </div>
 
-                <!-- ARENA-121: a conta ADMIN só administra; o menu dela tem só o painel. -->
+                <!-- ARENA-121: a conta ADMIN só administra. ARENA-110: painel e notas fiscais. -->
                 <ui:fragment rendered="#{sessaoBean.admin}">
                     <nav class="am-nav flex-grow-1" aria-label="Menu da administração">
                         <h:link outcome="/admin" styleClass="#{view.viewId eq '/admin.xhtml' ? 'active' : ''}"
                                 pt:aria-current="#{view.viewId eq '/admin.xhtml' ? 'page' : 'false'}">
                             <i class="fas fa-user-shield am-nav-icon" aria-hidden="true"></i> Painel administrativo
+                        </h:link>
+                        <h:link outcome="/admin-notas-fiscais" styleClass="#{view.viewId eq '/admin-notas-fiscais.xhtml' ? 'active' : ''}"
+                                pt:aria-current="#{view.viewId eq '/admin-notas-fiscais.xhtml' ? 'page' : 'false'}">
+                            <i class="fas fa-file-invoice am-nav-icon" aria-hidden="true"></i> Notas fiscais
                         </h:link>
                     </nav>
                 </ui:fragment>
@@ -482,7 +486,19 @@
     </h:panelGroup>
 
     <h:panelGroup rendered="#{sessaoBean.logado}">
-        <!-- ARENA-121: sem barra inferior para o ADMIN (o painel tem uma única página). -->
+        <!-- ARENA-110/119: barra inferior do ADMIN com as páginas da administração ("Sair" fica no topo). -->
+        <ui:fragment rendered="#{sessaoBean.admin}">
+        <nav class="am-bottom-nav" aria-label="Menu da administração">
+            <h:link outcome="/admin" styleClass="am-b-item #{view.viewId eq '/admin.xhtml' ? 'active' : ''}"
+                    pt:aria-current="#{view.viewId eq '/admin.xhtml' ? 'page' : 'false'}">
+                <i class="fas fa-user-shield am-b-icon" aria-hidden="true"></i><span>Painel</span>
+            </h:link>
+            <h:link outcome="/admin-notas-fiscais" styleClass="am-b-item #{view.viewId eq '/admin-notas-fiscais.xhtml' ? 'active' : ''}"
+                    pt:aria-current="#{view.viewId eq '/admin-notas-fiscais.xhtml' ? 'page' : 'false'}">
+                <i class="fas fa-file-invoice am-b-icon" aria-hidden="true"></i><span>Notas fiscais</span>
+            </h:link>
+        </nav>
+        </ui:fragment>
         <ui:fragment rendered="#{not sessaoBean.admin}">
         <nav class="am-bottom-nav" aria-label="Menu principal">
             <h:link outcome="/minha-agenda" styleClass="am-b-item #{view.viewId eq '/minha-agenda.xhtml' ? 'active' : ''}"

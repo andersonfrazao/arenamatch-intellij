@@ -1,0 +1,275 @@
+<ui:composition xmlns="http://www.w3.org/1999/xhtml"
+                xmlns:h="http://xmlns.jcp.org/jsf/html"
+                xmlns:f="http://xmlns.jcp.org/jsf/core"
+                xmlns:ui="http://xmlns.jcp.org/jsf/facelets"
+                xmlns:p="http://primefaces.org/ui"
+                xmlns:pt="http://xmlns.jcp.org/jsf/passthrough"
+                template="/WEB-INF/template/layout.xhtml">
+
+    <ui:define name="tituloPagina">Notas fiscais</ui:define>
+    <ui:define name="subtituloPagina">NFS-e das assinaturas pagas</ui:define>
+
+    <ui:define name="conteudo">
+        <!-- ARENA-110: parte A (portal: copiar dados, importar XML/PDF, cancelamento importado) e parte B
+             (emissão automática pelo emissor, hoje simulado). Estilos em css/admin.css e css/assinatura.css. -->
+        <h:outputStylesheet library="css" name="admin.css"/>
+        <h:outputStylesheet library="css" name="assinatura.css"/>
+
+        <h:form id="formNotas">
+            <p:growl id="msgs" showDetail="true" life="8000"/>
+
+            <!-- ================= RESUMO ================= -->
+            <h:panelGroup id="painelResumo" layout="block" styleClass="adm-secao">
+                <ui:param name="r" value="#{adminNotaFiscalBean.resumo}"/>
+                <ui:fragment rendered="#{r ne null}">
+                    <ul class="assinatura-cartoes" aria-label="Resumo">
+                        <li class="am-card assinatura-cartao">
+                            <span class="assinatura-cartao-numero">#{r.aguardandoEmissao}</span>
+                            <span class="assinatura-meta">Aguardando emissão</span>
+                        </li>
+                        <li class="am-card assinatura-cartao">
+                            <span class="assinatura-cartao-numero">#{r.aguardandoCancelamento}</span>
+                            <span class="assinatura-meta">Aguardando cancelamento</span>
+                        </li>
+                        <li class="am-card assinatura-cartao #{r.comErro gt 0 ? 'assinatura-cartao--erro' : ''}">
+                            <span class="assinatura-cartao-numero">#{r.comErro}</span>
+                            <span class="assinatura-meta">Com erro</span>
+                        </li>
+                    </ul>
+
+                    <section class="am-card adm-secao" aria-labelledby="nfAutoTitulo">
+                        <div class="adm-cabecalho">
+                            <div class="min-w-0">
+                                <h2 id="nfAutoTitulo" class="adm-titulo">Emissão automática:
+                                    <span class="am-chip #{r.emissaoAutomatica ? 'am-chip--success' : 'am-chip--warning'}">#{r.emissaoAutomatica ? 'Ligada' : 'Desligada'}</span></h2>
+                                <p class="adm-sub">
+                                    #{r.emissorConfigurado ? 'Emissor: '.concat(r.emissorSimulado ? 'simulado (nenhuma nota real é emitida)' : 'Emissor Nacional').concat(' · ambiente ' += r.ambiente) : 'Emissor não configurado: emita pelo portal e importe o XML aqui.'}
+                                    #{empty r.certificadoSituacao ? '' : ' · certificado: '.concat(r.certificadoSituacao)}</p>
+                            </div>
+                            <ui:fragment rendered="#{r.emissorConfigurado}">
+                                <p:commandButton value="#{r.emissaoAutomatica ? 'Desligar' : 'Ligar'}" icon="fas fa-power-off"
+                                                 action="#{adminNotaFiscalBean.alternarAutomacao}" process="@this"
+                                                 update="painelResumo painelLista msgs"
+                                                 styleClass="#{r.emissaoAutomatica ? 'ui-button-secondary' : 'ui-button-success'}">
+                                    <p:confirm header="Emissão automática" icon="fas fa-triangle-exclamation"
+                                               message="#{r.emissaoAutomatica ? 'Desligar? As novas notas passam a ser emitidas pelo portal.' : 'Ligar? As notas pendentes entram na fila de emissão.'}"/>
+                                </p:commandButton>
+                            </ui:fragment>
+                        </div>
+                    </section>
+                </ui:fragment>
+            </h:panelGroup>
+
+            <!-- ================= FILTROS ================= -->
+            <h:panelGroup id="painelFiltros" layout="block" styleClass="am-card adm-secao">
+                <div class="am-form-grid am-form-grid--2 assinatura-filtros">
+                    <div class="am-field">
+                        <p:outputLabel for="situacao" value="Situação" styleClass="am-field-label"/>
+                        <p:selectOneMenu id="situacao" value="#{adminNotaFiscalBean.situacao}">
+                            <f:selectItems value="#{adminNotaFiscalBean.situacoes}" var="s" itemValue="#{s}"
+                                           itemLabel="#{adminNotaFiscalBean.rotuloSituacao(s)}"/>
+                        </p:selectOneMenu>
+                    </div>
+                    <div class="am-field">
+                        <p:outputLabel for="termo" value="Cliente (nome ou e-mail)" styleClass="am-field-label"/>
+                        <p:inputText id="termo" value="#{adminNotaFiscalBean.termo}" maxlength="100" pt:type="search" pt:autocomplete="off"/>
+                    </div>
+                    <div class="am-field">
+                        <p:outputLabel for="desde" value="Pagamento desde" styleClass="am-field-label"/>
+                        <p:datePicker id="desde" value="#{adminNotaFiscalBean.desde}" pattern="dd/MM/yyyy" locale="pt_BR" showIcon="true"/>
+                    </div>
+                    <div class="am-field">
+                        <p:outputLabel for="ate" value="Até" styleClass="am-field-label"/>
+                        <p:datePicker id="ate" value="#{adminNotaFiscalBean.ate}" pattern="dd/MM/yyyy" locale="pt_BR" showIcon="true"/>
+                    </div>
+                </div>
+                <div class="am-actions am-actions--end">
+                    <p:commandButton id="botaoFiltrar" value="Filtrar" icon="fas fa-filter" action="#{adminNotaFiscalBean.filtrar}"
+                                     process="painelFiltros" update="painelLista msgs" styleClass="ui-button-info"/>
+                </div>
+                <p:defaultCommand target="botaoFiltrar" scope="painelFiltros"/>
+            </h:panelGroup>
+
+            <!-- ================= LISTA ================= -->
+            <h:panelGroup id="painelLista" layout="block" styleClass="adm-secao">
+                <p class="adm-sub">#{adminNotaFiscalBean.total} #{adminNotaFiscalBean.total eq 1 ? 'nota' : 'notas'}</p>
+                <ui:fragment rendered="#{empty adminNotaFiscalBean.notas}">
+                    <div class="am-empty">
+                        <i class="fas fa-file-invoice" aria-hidden="true"></i>
+                        <span>Nenhuma nota neste filtro.</span>
+                    </div>
+                </ui:fragment>
+                <ul class="assinatura-lista assinatura-lista--notas">
+                    <ui:repeat value="#{adminNotaFiscalBean.notas}" var="n">
+                        <li class="am-card assinatura-nota">
+                            <div class="assinatura-nota-topo">
+                                <div class="min-w-0">
+                                    <strong class="assinatura-item-titulo am-text-break">#{n.clienteNome}</strong>
+                                    <span class="assinatura-meta am-text-break">#{n.clienteEmail} · CPF #{n.cpfMascarado}</span>
+                                </div>
+                                <span class="am-chip #{adminNotaFiscalBean.classe(n.status)}">#{adminNotaFiscalBean.rotulo(n.status)}</span>
+                            </div>
+                            <dl class="adm-dados">
+                                <div><dt>Valor</dt><dd>R$ #{adminNotaFiscalBean.moeda(n.valor)}</dd></div>
+                                <div><dt>Pago em</dt><dd>#{adminNotaFiscalBean.data(n.pagamentoEm.toLocalDate())}</dd></div>
+                                <div><dt>Competência</dt><dd>#{adminNotaFiscalBean.data(n.competencia)}</dd></div>
+                                <ui:fragment rendered="#{not empty n.numeroNfse}">
+                                    <div><dt>NFS-e</dt><dd>#{n.numeroNfse} (#{n.origemEmissao})</dd></div>
+                                </ui:fragment>
+                                <ui:fragment rendered="#{n.emitidaEm ne null}">
+                                    <div><dt>Emitida em</dt><dd>#{adminNotaFiscalBean.data(n.emitidaEm)}#{n.diasDesdeEmissao ne null ? ' · ' += n.diasDesdeEmissao += ' dia(s)' : ''}</dd></div>
+                                </ui:fragment>
+                                <ui:fragment rendered="#{n.ultimoEnvioEm ne null}">
+                                    <div><dt>Último e-mail</dt><dd>#{adminNotaFiscalBean.data(n.ultimoEnvioEm)} · #{n.ultimoEnvioSucesso ? 'enviado' : 'falhou'}</dd></div>
+                                </ui:fragment>
+                            </dl>
+                            <ui:fragment rendered="#{not empty n.ultimoErro}">
+                                <p class="assinatura-erro am-text-break"><i class="fas fa-triangle-exclamation" aria-hidden="true"></i> #{n.ultimoErro}</p>
+                            </ui:fragment>
+                            <div class="am-actions assinatura-acoes">
+                                <ui:fragment rendered="#{adminNotaFiscalBean.podeImportar(n) or adminNotaFiscalBean.podeImportarCancelamento(n)}">
+                                    <p:commandButton value="Dados para o portal" icon="fas fa-clipboard-list" action="#{adminNotaFiscalBean.abrirDadosPortal(n)}"
+                                                     process="@this" update=":formPortal msgs" styleClass="ui-button-sm ui-button-secondary"/>
+                                </ui:fragment>
+                                <ui:fragment rendered="#{adminNotaFiscalBean.podeImportar(n)}">
+                                    <p:commandButton value="Importar XML" icon="fas fa-file-import" action="#{adminNotaFiscalBean.abrirImportacao(n, 'EMISSAO')}"
+                                                     process="@this" update=":formImportar" styleClass="ui-button-sm"/>
+                                    <ui:fragment rendered="#{adminNotaFiscalBean.resumo.emissorConfigurado}">
+                                        <p:commandButton value="Emitir agora" icon="fas fa-bolt" action="#{adminNotaFiscalBean.emitir(n)}"
+                                                         process="@this" update=":formNotas:painelResumo :formNotas:painelLista msgs"
+                                                         styleClass="ui-button-sm ui-button-success">
+                                            <p:confirm header="Emitir NFS-e" icon="fas fa-bolt" message="Emitir a nota de #{n.clienteNome} pelo emissor?"/>
+                                        </p:commandButton>
+                                    </ui:fragment>
+                                </ui:fragment>
+                                <ui:fragment rendered="#{n.status eq 'EMITIDA' and not n.temPdf}">
+                                    <p:commandButton value="Anexar PDF" icon="fas fa-file-pdf" action="#{adminNotaFiscalBean.abrirImportacao(n, 'PDF')}"
+                                                     process="@this" update=":formImportar" styleClass="ui-button-sm ui-button-outlined"/>
+                                </ui:fragment>
+                                <ui:fragment rendered="#{adminNotaFiscalBean.podeImportarCancelamento(n)}">
+                                    <p:commandButton value="Importar cancelamento" icon="fas fa-file-circle-xmark"
+                                                     action="#{adminNotaFiscalBean.abrirImportacao(n, 'CANCELAMENTO')}"
+                                                     process="@this" update=":formImportar" styleClass="ui-button-sm ui-button-danger ui-button-outlined"/>
+                                    <ui:fragment rendered="#{adminNotaFiscalBean.resumo.emissorConfigurado}">
+                                        <p:commandButton value="Cancelar agora" icon="fas fa-ban" action="#{adminNotaFiscalBean.cancelar(n)}"
+                                                         process="@this" update=":formNotas:painelResumo :formNotas:painelLista msgs"
+                                                         styleClass="ui-button-sm ui-button-danger">
+                                            <p:confirm header="Cancelar NFS-e" icon="fas fa-triangle-exclamation"
+                                                       message="Cancelar a NFS-e #{n.numeroNfse} pelo emissor?"/>
+                                        </p:commandButton>
+                                    </ui:fragment>
+                                </ui:fragment>
+                                <ui:fragment rendered="#{n.status eq 'EMITIDA'}">
+                                    <p:commandButton value="Reenviar e-mail" icon="fas fa-envelope" action="#{adminNotaFiscalBean.reenviar(n)}"
+                                                     process="@this" update="msgs" styleClass="ui-button-sm ui-button-outlined"/>
+                                </ui:fragment>
+                                <ui:fragment rendered="#{n.temPdf}">
+                                    <p:commandButton value="PDF" icon="fas fa-download" ajax="false" styleClass="ui-button-sm ui-button-outlined"
+                                                     pt:aria-label="Baixar o PDF da nota de #{n.clienteNome}">
+                                        <p:fileDownload value="#{adminNotaFiscalBean.baixar(n.id, 'pdf')}"/>
+                                    </p:commandButton>
+                                </ui:fragment>
+                                <ui:fragment rendered="#{n.temXml}">
+                                    <p:commandButton value="XML" icon="fas fa-download" ajax="false" styleClass="ui-button-sm ui-button-outlined"
+                                                     pt:aria-label="Baixar o XML da nota de #{n.clienteNome}">
+                                        <p:fileDownload value="#{adminNotaFiscalBean.baixar(n.id, 'xml')}"/>
+                                    </p:commandButton>
+                                </ui:fragment>
+                                <ui:fragment rendered="#{n.temXmlCancelamento}">
+                                    <p:commandButton value="XML do cancelamento" icon="fas fa-download" ajax="false" styleClass="ui-button-sm ui-button-outlined">
+                                        <p:fileDownload value="#{adminNotaFiscalBean.baixar(n.id, 'xml-cancelamento')}"/>
+                                    </p:commandButton>
+                                </ui:fragment>
+                            </div>
+                        </li>
+                    </ui:repeat>
+                </ul>
+                <ui:fragment rendered="#{adminNotaFiscalBean.total gt 20}">
+                    <div class="am-actions am-actions--between">
+                        <p:commandButton value="Anterior" icon="fas fa-chevron-left" action="#{adminNotaFiscalBean.paginaAnterior}"
+                                         disabled="#{adminNotaFiscalBean.pagina eq 0}" process="@this" update="painelLista msgs"
+                                         styleClass="ui-button-outlined"/>
+                        <span class="adm-sub">Página #{adminNotaFiscalBean.pagina + 1}</span>
+                        <p:commandButton value="Próxima" icon="fas fa-chevron-right" iconPos="right" action="#{adminNotaFiscalBean.proximaPagina}"
+                                         disabled="#{not adminNotaFiscalBean.temProxima}" process="@this" update="painelLista msgs"
+                                         styleClass="ui-button-outlined"/>
+                    </div>
+                </ui:fragment>
+            </h:panelGroup>
+
+            <p:confirmDialog global="true" responsive="true" width="420">
+                <p:commandButton value="Sim" type="button" styleClass="ui-confirmdialog-yes" icon="fas fa-check"/>
+                <p:commandButton value="Não" type="button" styleClass="ui-confirmdialog-no ui-button-secondary ui-button-outlined" icon="fas fa-xmark"/>
+            </p:confirmDialog>
+        </h:form>
+
+        <!-- Diálogo: dados para preencher no portal do Emissor Nacional -->
+        <p:dialog header="Dados para o portal" widgetVar="dlgPortal" modal="true" responsive="true" fitViewport="true"
+                  width="560" resizable="false" draggable="false" closeOnEscape="true">
+            <h:form id="formPortal">
+                <h:panelGroup rendered="#{adminNotaFiscalBean.dadosPortal ne null}" layout="block" styleClass="am-stack">
+                    <ui:param name="dp" value="#{adminNotaFiscalBean.dadosPortal}"/>
+                    <p class="adm-sub">Toque em um valor para copiar.</p>
+                    <dl class="assinatura-portal">
+                        <ui:include src="/WEB-INF/template/admin-copiar.xhtml"><ui:param name="rotulo" value="CPF do tomador"/><ui:param name="valor" value="#{dp.tomadorCpf}"/></ui:include>
+                        <ui:include src="/WEB-INF/template/admin-copiar.xhtml"><ui:param name="rotulo" value="Nome do tomador"/><ui:param name="valor" value="#{dp.tomadorNome}"/></ui:include>
+                        <ui:include src="/WEB-INF/template/admin-copiar.xhtml"><ui:param name="rotulo" value="Valor do serviço"/><ui:param name="valor" value="#{adminNotaFiscalBean.moeda(dp.valor)}"/></ui:include>
+                        <ui:include src="/WEB-INF/template/admin-copiar.xhtml"><ui:param name="rotulo" value="Competência"/><ui:param name="valor" value="#{adminNotaFiscalBean.data(dp.competencia)}"/></ui:include>
+                        <ui:include src="/WEB-INF/template/admin-copiar.xhtml"><ui:param name="rotulo" value="Código de tributação nacional"/><ui:param name="valor" value="#{dp.codigoTributacaoNacional}"/></ui:include>
+                        <ui:include src="/WEB-INF/template/admin-copiar.xhtml"><ui:param name="rotulo" value="Código de tributação municipal"/><ui:param name="valor" value="#{dp.codigoTributacaoMunicipal}"/></ui:include>
+                        <ui:include src="/WEB-INF/template/admin-copiar.xhtml"><ui:param name="rotulo" value="Código NBS"/><ui:param name="valor" value="#{dp.codigoNbs}"/></ui:include>
+                        <ui:include src="/WEB-INF/template/admin-copiar.xhtml"><ui:param name="rotulo" value="Descrição do serviço"/><ui:param name="valor" value="#{dp.descricao}"/></ui:include>
+                        <ui:fragment rendered="#{not empty dp.motivoCancelamento}">
+                            <ui:include src="/WEB-INF/template/admin-copiar.xhtml"><ui:param name="rotulo" value="Motivo do cancelamento"/><ui:param name="valor" value="#{dp.motivoCancelamento}"/></ui:include>
+                        </ui:fragment>
+                    </dl>
+                    <div class="am-actions am-actions--end">
+                        <p:commandButton value="Fechar" type="button" onclick="PF('dlgPortal').hide();" styleClass="ui-button-secondary ui-button-outlined"/>
+                    </div>
+                </h:panelGroup>
+            </h:form>
+        </p:dialog>
+
+        <!-- Diálogo: importar XML/PDF da nota ou o XML do evento de cancelamento -->
+        <p:dialog header="Importar nota fiscal" widgetVar="dlgImportar" modal="true" responsive="true" fitViewport="true"
+                  width="560" resizable="false" draggable="false" closeOnEscape="true">
+            <h:form id="formImportar" enctype="multipart/form-data">
+                <h:panelGroup rendered="#{adminNotaFiscalBean.notaSelecionada ne null}" layout="block" styleClass="am-stack">
+                    <p class="adm-sub">#{adminNotaFiscalBean.notaSelecionada.clienteNome} ·
+                        R$ #{adminNotaFiscalBean.moeda(adminNotaFiscalBean.notaSelecionada.valor)}</p>
+
+                    <ui:fragment rendered="#{adminNotaFiscalBean.modoImportacao ne 'PDF'}">
+                        <div class="am-field">
+                            <span class="am-field-label">#{adminNotaFiscalBean.modoImportacao eq 'CANCELAMENTO' ? 'XML do evento de cancelamento' : 'XML da NFS-e'}</span>
+                            <p:fileUpload mode="advanced" auto="true" listener="#{adminNotaFiscalBean.receberXml}"
+                                          allowTypes="/(\.|\/)(xml)$/" sizeLimit="1048576" label="Escolher XML"
+                                          invalidFileMessage="Envie um arquivo .xml" invalidSizeMessage="Arquivo maior que 1 MB"
+                                          process="@this" update="arquivosEscolhidos" skinSimple="true"/>
+                        </div>
+                    </ui:fragment>
+                    <ui:fragment rendered="#{adminNotaFiscalBean.modoImportacao ne 'CANCELAMENTO'}">
+                        <div class="am-field">
+                            <span class="am-field-label">PDF (DANFSe)#{adminNotaFiscalBean.modoImportacao eq 'PDF' ? '' : ' — opcional'}</span>
+                            <p:fileUpload mode="advanced" auto="true" listener="#{adminNotaFiscalBean.receberPdf}"
+                                          allowTypes="/(\.|\/)(pdf)$/" sizeLimit="1048576" label="Escolher PDF"
+                                          invalidFileMessage="Envie um arquivo .pdf" invalidSizeMessage="Arquivo maior que 1 MB"
+                                          process="@this" update="arquivosEscolhidos" skinSimple="true"/>
+                        </div>
+                    </ui:fragment>
+
+                    <h:panelGroup id="arquivosEscolhidos" layout="block" styleClass="adm-sub">
+                        #{empty adminNotaFiscalBean.nomeXml ? '' : 'XML: '.concat(adminNotaFiscalBean.nomeXml)}
+                        #{empty adminNotaFiscalBean.nomePdf ? '' : ' · PDF: '.concat(adminNotaFiscalBean.nomePdf)}
+                    </h:panelGroup>
+                    <p class="adm-sub">O sistema confere CNPJ, CPF, valor e código do serviço antes de aceitar.</p>
+
+                    <div class="am-actions am-actions--end">
+                        <p:commandButton value="Cancelar" type="button" onclick="PF('dlgImportar').hide();" styleClass="ui-button-secondary ui-button-outlined"/>
+                        <p:commandButton value="Importar" icon="fas fa-file-import" action="#{adminNotaFiscalBean.confirmarImportacao}"
+                                         process="@this" update=":formNotas:painelResumo :formNotas:painelLista :formNotas:msgs"/>
+                    </div>
+                </h:panelGroup>
+            </h:form>
+        </p:dialog>
+    </ui:define>
+</ui:composition>

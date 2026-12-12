@@ -1,14 +1,17 @@
 package br.com.arenamatch.service;
 
 import br.com.arenamatch.config.PagamentoProperties;
+import br.com.arenamatch.dto.ArquivoDTO;
 import br.com.arenamatch.dto.CobrancaResumoDTO;
 import br.com.arenamatch.dto.MinhaAssinaturaDTO;
+import br.com.arenamatch.dto.NotaFiscalResumoDTO;
 import br.com.arenamatch.dto.OfertaPlanoDTO;
 import br.com.arenamatch.dto.OfertasDTO;
 import br.com.arenamatch.entity.AjustePagamento;
 import br.com.arenamatch.entity.Assinatura;
 import br.com.arenamatch.entity.Cobranca;
 import br.com.arenamatch.entity.ConcessaoAcesso;
+import br.com.arenamatch.entity.NotaFiscalDocumento;
 import br.com.arenamatch.entity.Pagamento;
 import br.com.arenamatch.entity.PedidoCancelamento;
 import br.com.arenamatch.entity.PlanoOferta;
@@ -23,6 +26,7 @@ import br.com.arenamatch.enums.OrigemConcessao;
 import br.com.arenamatch.enums.Periodicidade;
 import br.com.arenamatch.enums.PlanoAssinatura;
 import br.com.arenamatch.enums.StatusPagamento;
+import br.com.arenamatch.enums.TipoDocumentoNotaFiscal;
 import br.com.arenamatch.enums.TipoPedidoCancelamento;
 import br.com.arenamatch.repository.AjustePagamentoRepository;
 import br.com.arenamatch.repository.AssinaturaRepository;
@@ -55,6 +59,7 @@ public class AssinaturaConsultaService {
     private final ConcessaoAcessoRepository concessaoRepository;
     private final PlanoOfertaRepository ofertaRepository;
     private final UsuarioAutenticadoService usuarioAutenticado;
+    private final NotaFiscalService notaFiscalService;
     private final CpfValidator cpfValidator;
     private final PagamentoProperties properties;
     private final Clock clock;
@@ -64,6 +69,7 @@ public class AssinaturaConsultaService {
                                      PedidoCancelamentoRepository pedidoRepository,
                                      ConcessaoAcessoRepository concessaoRepository, PlanoOfertaRepository ofertaRepository,
                                      UsuarioAutenticadoService usuarioAutenticado,
+                                     NotaFiscalService notaFiscalService,
                                      CpfValidator cpfValidator, PagamentoProperties properties, Clock clock) {
         this.assinaturaRepository = assinaturaRepository;
         this.cobrancaRepository = cobrancaRepository;
@@ -73,6 +79,7 @@ public class AssinaturaConsultaService {
         this.concessaoRepository = concessaoRepository;
         this.ofertaRepository = ofertaRepository;
         this.usuarioAutenticado = usuarioAutenticado;
+        this.notaFiscalService = notaFiscalService;
         this.cpfValidator = cpfValidator;
         this.properties = properties;
         this.clock = clock;
@@ -207,6 +214,19 @@ public class AssinaturaConsultaService {
             lista.add(dto);
         }
         return lista;
+    }
+
+    @Transactional(readOnly = true)
+    public List<NotaFiscalResumoDTO> notasFiscais() {
+        Usuario u = usuarioAutenticado.exigirUsuario();
+        return notaFiscalService.listarDoUsuario(u.getId());
+    }
+
+    @Transactional(readOnly = true)
+    public ArquivoDTO documentoNota(Long notaId, TipoDocumentoNotaFiscal tipo) {
+        Usuario u = usuarioAutenticado.exigirUsuario();
+        NotaFiscalDocumento d = notaFiscalService.documentoDoUsuario(notaId, tipo, u.getId());
+        return new ArquivoDTO(d.getNomeArquivo(), d.getContentType(), d.getConteudo());
     }
 
     private String origemAcesso(Usuario u, LocalDateTime agora) {
