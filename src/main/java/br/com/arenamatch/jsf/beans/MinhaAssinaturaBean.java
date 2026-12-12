@@ -5,6 +5,8 @@ import br.com.arenamatch.dto.CobrancaResumoDTO;
 import br.com.arenamatch.dto.ContratacaoDTO;
 import br.com.arenamatch.dto.MinhaAssinaturaDTO;
 import br.com.arenamatch.dto.NotaFiscalResumoDTO;
+import br.com.arenamatch.dto.PreviaCancelamentoDTO;
+import br.com.arenamatch.dto.ProtocoloDTO;
 import br.com.arenamatch.enums.EstadoAssinatura;
 import br.com.arenamatch.enums.ModalidadeAssinatura;
 import br.com.arenamatch.jsf.client.AssinaturaClient;
@@ -22,6 +24,7 @@ import java.util.List;
 import java.util.Locale;
 import lombok.Getter;
 import lombok.Setter;
+import org.primefaces.PrimeFaces;
 import org.primefaces.model.StreamedContent;
 
 /**
@@ -42,6 +45,8 @@ public class MinhaAssinaturaBean implements Serializable {
     @Getter private MinhaAssinaturaDTO assinatura;
     @Getter private List<CobrancaResumoDTO> cobrancas = new ArrayList<>();
     @Getter private List<NotaFiscalResumoDTO> notas = new ArrayList<>();
+    @Getter private PreviaCancelamentoDTO previa;
+    @Getter private ProtocoloDTO ultimoProtocolo;
     @Getter private boolean erroCarregamento;
 
     // formulário de contratação
@@ -49,6 +54,7 @@ public class MinhaAssinaturaBean implements Serializable {
     @Getter @Setter private String cpf;
     @Getter @Setter private String emailPagador;
     @Getter @Setter private boolean aceiteTermos;
+    @Getter @Setter private String motivoCancelamento;
 
     @PostConstruct
     public void init() {
@@ -110,6 +116,60 @@ public class MinhaAssinaturaBean implements Serializable {
         } catch (Exception e) {
             MensagemTela.erro(e, "Não foi possível gerar o pagamento.");
         }
+    }
+
+    public void abrirCancelamento() {
+        try {
+            previa = assinaturaClient.previaCancelamento();
+            motivoCancelamento = null;
+            PrimeFaces.current().executeScript("PF('dlgCancelar').show()");
+        } catch (Exception e) {
+            MensagemTela.erro(e, "Não foi possível abrir o cancelamento.");
+        }
+    }
+
+    public void confirmarCancelamento() {
+        try {
+            ultimoProtocolo = assinaturaClient.cancelar(motivoCancelamento);
+            PrimeFaces.current().executeScript("PF('dlgCancelar').hide()");
+            MensagemTela.info("Cancelamento recebido", "Protocolo " + ultimoProtocolo.getProtocolo()
+                    + ". Não haverá novas cobranças" + (ultimoProtocolo.getAcessoAte() != null
+                    ? " e o PRO continua até " + fim(ultimoProtocolo.getAcessoAte()) : "") + ".");
+            carregar();
+        } catch (Exception e) {
+            MensagemTela.erro(e, "Não foi possível cancelar agora.");
+        }
+    }
+
+    public void confirmarArrependimento() {
+        try {
+            ultimoProtocolo = assinaturaClient.arrepender(motivoCancelamento);
+            PrimeFaces.current().executeScript("PF('dlgCancelar').hide(); PF('dlgArrepender').hide()");
+            MensagemTela.info("Desistência recebida", "Protocolo " + ultimoProtocolo.getProtocolo()
+                    + ". A devolução de R$ " + moeda(ultimoProtocolo.getValorDevolver()) + " foi solicitada.");
+            carregar();
+        } catch (Exception e) {
+            MensagemTela.erro(e, "Não foi possível registrar a desistência agora.");
+        }
+    }
+
+    public void reativar() {
+        if (assinatura == null) {
+            return;
+        }
+        if (assinatura.getModalidade() == ModalidadeAssinatura.PIX_MENSAL) {
+            try {
+                assinaturaClient.reativarPix();
+                MensagemTela.info("Assinatura reativada", "O cancelamento foi desfeito.");
+                carregar();
+            } catch (Exception e) {
+                MensagemTela.erro(e, "Não foi possível reativar agora.");
+            }
+            return;
+        }
+        // Cartão: nova autorização no Mercado Pago, começando no fim do período já pago (sem cobrança dupla).
+        modalidade = ModalidadeAssinatura.CARTAO_RECORRENTE.name();
+        assinar();
     }
 
     public StreamedContent baixarNota(Long notaId, String formato) {
