@@ -21,6 +21,7 @@ class PlanoPremiumCompatibilidadeTest {
         UsuarioRepository repo = mock(UsuarioRepository.class);
         AssinaturaService service = new AssinaturaService(repo);
         Usuario usuario = new Usuario(); usuario.setPlanoAssinatura(PlanoAssinatura.PREMIUM); usuario.setStatusPagamento(StatusPagamento.PAGO);
+        usuario.setDataExpiracao(java.time.LocalDateTime.now().plusDays(30)); // ARENA-112: pago vale até o fim do período
         assertSame(usuario, service.atualizarTrialExpirado(usuario));
         assertTrue(service.temAcessoCompleto(usuario));
         assertEquals(PlanoAssinatura.PREMIUM, usuario.getPlanoAssinatura());
@@ -49,6 +50,7 @@ class PlanoPremiumCompatibilidadeTest {
 
     private SessaoBean sessao(StatusPagamento status) {
         UsuarioDTO dto = new UsuarioDTO(); dto.setPlanoAssinatura(PlanoAssinatura.PREMIUM); dto.setStatusPagamento(status); dto.setPerfil(Perfil.REPRESENTANTE);
+        if (status == StatusPagamento.PAGO) dto.setDataExpiracao(java.time.LocalDateTime.now().plusDays(30));
         SessaoBean bean = new SessaoBean(); ReflectionTestUtils.setField(bean, "usuarioLogado", dto); return bean;
     }
 }

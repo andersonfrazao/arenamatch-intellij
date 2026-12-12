@@ -1,6 +1,11 @@
 package br.com.arenamatch.service;
 
+import jakarta.mail.MessagingException;
+import jakarta.mail.internet.MimeMessage;
+import java.util.List;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.core.io.ByteArrayResource;
+import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.stereotype.Service;
@@ -52,5 +57,30 @@ public class EmailService {
         
         mailSender.send(mensagem);
     	
+    }
+
+    /** Anexo de e-mail (ex.: PDF e XML da nota fiscal, ARENA-110). */
+    public record Anexo(String nome, String contentType, byte[] conteudo) {
+    }
+
+    /** Envio genérico em HTML (ARENA-112): e-mails da assinatura, da nota fiscal e alertas. */
+    public void enviar(String destinatario, String assunto, String corpoHtml) {
+        enviarComAnexos(destinatario, assunto, corpoHtml, List.of());
+    }
+
+    public void enviarComAnexos(String destinatario, String assunto, String corpoHtml, List<Anexo> anexos) {
+        try {
+            MimeMessage mensagem = mailSender.createMimeMessage();
+            MimeMessageHelper helper = new MimeMessageHelper(mensagem, !anexos.isEmpty(), "UTF-8");
+            helper.setTo(destinatario);
+            helper.setSubject(assunto);
+            helper.setText(corpoHtml, true);
+            for (Anexo anexo : anexos) {
+                helper.addAttachment(anexo.nome(), new ByteArrayResource(anexo.conteudo()), anexo.contentType());
+            }
+            mailSender.send(mensagem);
+        } catch (MessagingException e) {
+            throw new IllegalStateException("Falha ao montar o e-mail", e);
+        }
     }
 }

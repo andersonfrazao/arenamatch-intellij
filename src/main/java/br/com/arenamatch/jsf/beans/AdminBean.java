@@ -3,8 +3,6 @@ package br.com.arenamatch.jsf.beans;
 import br.com.arenamatch.dto.AdminParametroSistemaDTO;
 import br.com.arenamatch.dto.AdminUsuarioEdicaoDTO;
 import br.com.arenamatch.dto.AdminUsuarioResumoDTO;
-import br.com.arenamatch.enums.PlanoAssinatura;
-import br.com.arenamatch.enums.StatusPagamento;
 import br.com.arenamatch.enums.StatusUsuario;
 import br.com.arenamatch.jsf.client.AdminClient;
 import jakarta.annotation.PostConstruct;
@@ -123,14 +121,6 @@ public class AdminBean implements Serializable {
 
     public StatusUsuario[] getStatusUsuarioOptions() {
         return StatusUsuario.values();
-    }
-
-    public PlanoAssinatura[] getPlanoAssinaturaOptions() {
-        return PlanoAssinatura.values();
-    }
-
-    public StatusPagamento[] getStatusPagamentoOptions() {
-        return StatusPagamento.values();
     }
 
     private void adicionarMensagemErro(Exception e, String mensagemPadrao) {

@@ -54,7 +54,13 @@ public class AdminParametroSistemaService {
                 || ParametroSistemaService.DIAS_INTERVALO_AGENDAMENTO_PLANO_BASICO.equals(chave)
                 || ParametroSistemaService.DIAS_TRIAL.equals(chave)
                 || ParametroSistemaService.DIAS_CONFIRMACAO_AUTOMATICA_PLACAR.equals(chave)
-                || ParametroSistemaService.RAIO_MAXIMO_BUSCA_PLANO_BASICO_KM.equals(chave)) {
+                || ParametroSistemaService.RAIO_MAXIMO_BUSCA_PLANO_BASICO_KM.equals(chave)
+                || ParametroSistemaService.DIAS_TOLERANCIA_PAGAMENTO.equals(chave)
+                || ParametroSistemaService.DIAS_VIGENCIA_PIX.equals(chave)
+                || ParametroSistemaService.DIAS_ARREPENDIMENTO.equals(chave)
+                || ParametroSistemaService.MESES_INTERVALO_ARREPENDIMENTO.equals(chave)
+                || ParametroSistemaService.HORAS_EXPIRACAO_CHECKOUT.equals(chave)
+                || ParametroSistemaService.MINUTOS_RECONCILIACAO.equals(chave)) {
             try {
                 int numero = Integer.parseInt(valor);
                 if (numero < 0) {
@@ -63,6 +69,19 @@ public class AdminParametroSistemaService {
             } catch (NumberFormatException e) {
                 throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Este parametro exige um numero inteiro positivo.");
             }
+        }
+        if (ParametroSistemaService.DIAS_ARREPENDIMENTO.equals(chave) && Integer.parseInt(valor) < 7) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "O prazo de arrependimento não pode ser menor que 7 dias (CDC art. 49).");
+        }
+        if ((ParametroSistemaService.DIAS_VIGENCIA_PIX.equals(chave) || ParametroSistemaService.MINUTOS_RECONCILIACAO.equals(chave)
+                || ParametroSistemaService.HORAS_EXPIRACAO_CHECKOUT.equals(chave)) && Integer.parseInt(valor) < 1) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Este parametro exige um numero maior que zero.");
+        }
+        if (ParametroSistemaService.NFSE_EMISSAO_AUTOMATICA.equals(chave) && !valor.equals("true") && !valor.equals("false")) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Use true ou false.");
+        }
+        if (ParametroSistemaService.DIAS_AVISO_VENCIMENTO_PIX.equals(chave) && !valor.matches("\\d{1,2}(\\s*,\\s*\\d{1,2})*")) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Informe os dias separados por vírgula, por exemplo 5,1.");
         }
     }
 }

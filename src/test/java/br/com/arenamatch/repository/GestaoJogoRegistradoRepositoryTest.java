@@ -64,7 +64,9 @@ import org.springframework.test.context.ActiveProfiles;
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @ActiveProfiles("test")
 @Import({GestaoPartidaService.class, GestaoPartidaValidator.class, GestaoTimeAuthorizationService.class,
-        AssinaturaService.class, EstatisticasGestaoTimeService.class, MinutosJogadosCalculator.class,
+        AssinaturaService.class, br.com.arenamatch.service.ConcessaoAcessoService.class,
+        br.com.arenamatch.service.HistoricoAssinaturaService.class, br.com.arenamatch.config.ClockConfig.class,
+        EstatisticasGestaoTimeService.class, MinutosJogadosCalculator.class,
         PartidaExternaService.class, AgendaService.class, HorarioJogoService.class, CodigoConviteService.class})
 @EnabledIfEnvironmentVariable(named = "ARENA105_TEST_DB_URL", matches = ".+")
 class GestaoJogoRegistradoRepositoryTest {
@@ -220,6 +222,7 @@ class GestaoJogoRegistradoRepositoryTest {
         usuario.setPerfil(Perfil.REPRESENTANTE);
         usuario.setPlanoAssinatura(PlanoAssinatura.PRO);
         usuario.setStatusPagamento(StatusPagamento.PAGO);
+        usuario.setDataExpiracao(LocalDateTime.now().plusDays(30)); // ARENA-112: pago vale até o fim do período
         em.persist(usuario);
         Time time = new Time();
         time.setNome("Time " + UUID.randomUUID().toString().substring(0, 6));

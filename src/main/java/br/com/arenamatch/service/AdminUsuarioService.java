@@ -5,7 +5,6 @@ import br.com.arenamatch.dto.AdminUsuarioResumoDTO;
 import br.com.arenamatch.entity.Usuario;
 import br.com.arenamatch.enums.Perfil;
 import br.com.arenamatch.repository.UsuarioRepository;
-import java.time.format.DateTimeParseException;
 import java.util.List;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -65,14 +64,18 @@ public class AdminUsuarioService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "O perfil do usuario nao pode ser alterado pela tela administrativa.");
         }
 
-        try {
-            usuario.setStatusUsuario(dto.getStatusUsuario());
-            usuario.setPlanoAssinatura(dto.getPlanoAssinatura());
-            usuario.setStatusPagamento(dto.getStatusPagamento());
-            usuario.setDataExpiracao(adminUsuarioMapper.parseDataExpiracao(dto.getDataExpiracao()));
-        } catch (DateTimeParseException e) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Data de expiracao invalida. Use o formato dd/MM/yyyy HH:mm.");
+        // ARENA-112: plano, status de pagamento e expiração são calculados a partir das concessões de acesso
+        // (pagamento, tolerância, teste). Para dar mais dias, o admin usa "Estender teste" em Assinaturas.
+        boolean mudouPlano = dto.getPlanoAssinatura() != null && dto.getPlanoAssinatura() != usuario.getPlanoAssinatura();
+        boolean mudouStatus = dto.getStatusPagamento() != null && dto.getStatusPagamento() != usuario.getStatusPagamento();
+        boolean mudouData = dto.getDataExpiracao() != null && !dto.getDataExpiracao().isBlank()
+                && !dto.getDataExpiracao().trim().equals(adminUsuarioMapper.toEdicao(usuario).getDataExpiracao());
+        if (mudouPlano || mudouStatus || mudouData) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Plano, pagamento e expiração vêm da assinatura e não podem ser editados aqui. Use \"Estender teste\" na aba Assinaturas.");
         }
+
+        usuario.setStatusUsuario(dto.getStatusUsuario());
 
         return adminUsuarioMapper.toEdicao(usuarioRepository.save(usuario));
     }

@@ -17,9 +17,9 @@ public class UsuarioCadastroService {
 
     private final UsuarioRepository usuarioRepository;
     private final PasswordEncoder passwordEncoder;
-    private final ParametroSistemaService parametroSistemaService;
     private final CadastroValidacaoService cadastroValidacaoService;
     private final CodigoAtivacaoService codigoAtivacaoService;
+    private final TesteGratuitoService testeGratuitoService;
 
     @Value("${arenamatch.validation.email-activation-enabled:true}")
     private boolean emailActivationEnabled;
@@ -27,14 +27,14 @@ public class UsuarioCadastroService {
     public UsuarioCadastroService(
             UsuarioRepository usuarioRepository,
             PasswordEncoder passwordEncoder,
-            ParametroSistemaService parametroSistemaService,
             CadastroValidacaoService cadastroValidacaoService,
-            CodigoAtivacaoService codigoAtivacaoService) {
+            CodigoAtivacaoService codigoAtivacaoService,
+            TesteGratuitoService testeGratuitoService) {
         this.usuarioRepository = usuarioRepository;
         this.passwordEncoder = passwordEncoder;
-        this.parametroSistemaService = parametroSistemaService;
         this.cadastroValidacaoService = cadastroValidacaoService;
         this.codigoAtivacaoService = codigoAtivacaoService;
+        this.testeGratuitoService = testeGratuitoService;
     }
 
     public Usuario criarUsuario(CadastroDTO dto) {
@@ -45,10 +45,11 @@ public class UsuarioCadastroService {
         usuario.setCelular(cadastroValidacaoService.limparMascara(dto.getCelular()));
         usuario.setSenha(passwordEncoder.encode(dto.getSenha()));
         usuario.setPerfil(Perfil.REPRESENTANTE);
-        usuario.setPlanoAssinatura(PlanoAssinatura.TRIAL);
-        usuario.setStatusPagamento(StatusPagamento.TRIAL);
+        // ARENA-112: o teste de DIAS_TRIAL dias vem de uma concessão; a projeção (plano, status e data)
+        // é gravada pelo ConcessaoAcessoService depois que o usuário tem id.
+        usuario.setPlanoAssinatura(PlanoAssinatura.BASICO);
+        usuario.setStatusPagamento(StatusPagamento.EXPIRADO);
         usuario.setDataInicioAssinatura(LocalDateTime.now());
-        usuario.setDataExpiracao(LocalDateTime.now().plusDays(parametroSistemaService.buscarDiasTrial()));
         usuario.setDataAceiteTermos(LocalDateTime.now());
 
         if (emailActivationEnabled) {
@@ -59,7 +60,8 @@ public class UsuarioCadastroService {
             usuario.setStatusUsuario(StatusUsuario.ATIVO);
         }
 
-        return usuarioRepository.save(usuario);
+        Usuario salvo = usuarioRepository.save(usuario);
+        return testeGratuitoService.concederTesteCadastro(salvo);
     }
 
     public Usuario atualizarUsuario(Usuario usuario, CadastroDTO dto) {

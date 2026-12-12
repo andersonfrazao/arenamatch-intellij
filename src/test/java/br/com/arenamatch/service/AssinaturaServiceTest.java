@@ -1,8 +1,9 @@
 package br.com.arenamatch.service;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertSame;
-import static org.mockito.ArgumentMatchers.any;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -10,7 +11,6 @@ import java.time.LocalDateTime;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -25,8 +25,12 @@ class AssinaturaServiceTest {
     @Mock
     private UsuarioRepository usuarioRepository;
 
-    @InjectMocks
     private AssinaturaService assinaturaService;
+
+    @org.junit.jupiter.api.BeforeEach
+    void setUp() {
+        assinaturaService = new AssinaturaService(usuarioRepository);
+    }
 
     @Test
     void deveConverterTrialExpiradoParaBasico() {
@@ -46,9 +50,16 @@ class AssinaturaServiceTest {
     }
 
     @Test
-    void deveExecutarConversaoPeriodicaDeTrialsExpirados() {
-        assinaturaService.converterTrialsExpiradosParaBasico();
+    void planoPagoSoDaAcessoComDataFutura() {
+        Usuario usuario = new Usuario();
+        usuario.setPlanoAssinatura(PlanoAssinatura.PRO);
+        usuario.setStatusPagamento(StatusPagamento.PAGO);
+        assertFalse(assinaturaService.temAcessoCompleto(usuario));
 
-        verify(usuarioRepository).converterTrialsExpiradosParaBasico(any(LocalDateTime.class));
+        usuario.setDataExpiracao(LocalDateTime.now().plusDays(1));
+        assertTrue(assinaturaService.temAcessoCompleto(usuario));
+
+        usuario.setStatusPagamento(StatusPagamento.ATRASADO);
+        assertTrue(assinaturaService.temAcessoCompleto(usuario));
     }
 }
