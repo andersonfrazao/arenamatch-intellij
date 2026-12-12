@@ -1,9 +1,15 @@
 package br.com.arenamatch.jsf.client;
 
 import br.com.arenamatch.dto.CheckoutDTO;
+import br.com.arenamatch.dto.CobrancaResumoDTO;
 import br.com.arenamatch.dto.ContratacaoDTO;
+import br.com.arenamatch.dto.MinhaAssinaturaDTO;
+import br.com.arenamatch.dto.OfertasDTO;
 import br.com.arenamatch.dto.SimulacaoPagamentoDTO;
 import br.com.arenamatch.dto.SituacaoCheckoutDTO;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 
@@ -17,6 +23,19 @@ public class AssinaturaClient {
         this.restClient = restClient;
     }
 
+    public OfertasDTO ofertas() {
+        return restClient.get().uri("/api/assinaturas/ofertas").retrieve().body(OfertasDTO.class);
+    }
+
+    public MinhaAssinaturaDTO minha() {
+        return restClient.get().uri("/api/assinaturas/minha").retrieve().body(MinhaAssinaturaDTO.class);
+    }
+
+    public List<CobrancaResumoDTO> cobrancas() {
+        CobrancaResumoDTO[] r = restClient.get().uri("/api/assinaturas/minha/cobrancas").retrieve().body(CobrancaResumoDTO[].class);
+        return r != null ? Arrays.asList(r) : new ArrayList<>();
+    }
+
     public CheckoutDTO contratar(ContratacaoDTO dto) {
         return restClient.post().uri("/api/assinaturas").body(dto).retrieve().body(CheckoutDTO.class);
     }
@@ -24,6 +43,10 @@ public class AssinaturaClient {
     public SituacaoCheckoutDTO situacao(String referencia) {
         return restClient.get().uri("/api/assinaturas/checkout/{ref}/situacao", referencia).retrieve()
                 .body(SituacaoCheckoutDTO.class);
+    }
+
+    public CheckoutDTO pagarProximoPeriodo() {
+        return restClient.post().uri("/api/assinaturas/minha/proximo-periodo").retrieve().body(CheckoutDTO.class);
     }
 
     /** Modalidade do checkout simulado (CARTAO_RECORRENTE ou PIX_MENSAL). */

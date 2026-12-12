@@ -108,6 +108,10 @@
                 pt:aria-current="#{view.viewId eq '/vinculos.xhtml' ? 'page' : 'false'}">
             <i class="fas fa-link am-menu-recurso-icone" aria-hidden="true"></i><span>Vínculos</span>
         </h:link>
+        <h:link outcome="/minha-assinatura" styleClass="am-menu-recurso am-menu-link #{view.viewId eq '/minha-assinatura.xhtml' ? 'active' : ''}"
+                pt:aria-current="#{view.viewId eq '/minha-assinatura.xhtml' ? 'page' : 'false'}">
+            <i class="fas fa-star am-menu-recurso-icone" aria-hidden="true"></i><span>Minha assinatura</span>
+        </h:link>
         <h:link outcome="/cadastro" styleClass="am-menu-recurso am-menu-link #{view.viewId eq '/cadastro.xhtml' ? 'active' : ''}"
                 pt:aria-current="#{view.viewId eq '/cadastro.xhtml' ? 'page' : 'false'}">
             <i class="fas fa-id-card am-menu-recurso-icone" aria-hidden="true"></i><span>Meus Dados</span>
