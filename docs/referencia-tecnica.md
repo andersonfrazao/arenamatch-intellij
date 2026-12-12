@@ -196,12 +196,12 @@ O plano pertence a `Usuario`, nos campos `planoAssinatura`, `statusPagamento` e 
 | --- | --- |
 | Básico | Busca sujeita ao limite de raio e criação de desafios sujeita ao intervalo configurado |
 | Trial | Acesso completo enquanto plano e pagamento estão em `TRIAL` e a expiração é futura |
-| PRO | Acesso completo quando `statusPagamento` é `PAGO` |
+| PRO | Acesso completo com `PAGO` (ou `ATRASADO` na tolerância) e `dataExpiracao` futura |
 | PREMIUM | Valor reconhecido no enum, com `incluiPro()` verdadeiro e acesso PRO condicionado a pagamento `PAGO` |
 
 Trials expirados passam para `BASICO` e pagamento `EXPIRADO`, tanto na atualização individual quanto na tarefa periódica. Usuários legados com plano vazio recebem plano sincronizado pelo estado do pagamento.
 
-`StatusPagamento` contém `TRIAL`, `PENDENTE`, `PAGO`, `ATRASADO`, `CANCELADO` e `EXPIRADO`. O modelo possui campos de gateway e assinatura externa. Nesta branch, o controle de acesso está implementado em `AssinaturaService` e nos serviços consumidores. A integração recorrente de pagamento pertence a uma evolução adicional do domínio.
+`StatusPagamento` contém `TRIAL`, `PENDENTE`, `PAGO`, `ATRASADO`, `CANCELADO` e `EXPIRADO`. O modelo possui campos de gateway e assinatura externa. O controle de acesso está em `AssinaturaService`. Desde a ARENA-112, plano, status e data do `usuario` são a projeção de `concessao_acesso` (ver `ConcessaoAcessoService`). A cobrança (épico ARENA-60) usa `assinatura`, `cobranca`, `pagamento`, `pedido_cancelamento`, `ajuste_pagamento`, a caixa de entrada `evento_gateway` e a fila `operacao_pendente`; as notas fiscais usam `nota_fiscal_servico`, `nota_fiscal_documento` e `nota_fiscal_envio` (migrations V112.0 a V112.5). Os jobs ficam em `AgendadorAssinaturaJobs` (desligáveis com `PAGAMENTO_JOBS_HABILITADOS=false`).
 
 Os valores abaixo são os padrões do código e das migrations de parâmetros. A tabela `parametro_sistema` pode fornecer valores diferentes em cada ambiente.
 
@@ -210,7 +210,15 @@ Os valores abaixo são os padrões do código e das migrations de parâmetros. A
 | `MIN_DIAS_ANTECEDENCIA_AGENDAMENTO` | 3 dias |
 | `MIN_DIAS_ANTECEDENCIA_CANCELAMENTO` | 3 dias |
 | `DIAS_INTERVALO_AGENDAMENTO_PLANO_BASICO` | 15 dias |
-| `DIAS_TRIAL` | 90 dias |
+| `DIAS_TRIAL` | 120 dias (ARENA-112) |
+| `DIAS_TOLERANCIA_PAGAMENTO` | 3 dias |
+| `DIAS_VIGENCIA_PIX` | 30 dias |
+| `DIAS_ARREPENDIMENTO` | 7 dias |
+| `MESES_INTERVALO_ARREPENDIMENTO` | 12 meses |
+| `HORAS_EXPIRACAO_CHECKOUT` | 24 horas |
+| `DIAS_AVISO_VENCIMENTO_PIX` | 5,1 |
+| `MINUTOS_RECONCILIACAO` | 15 minutos |
+| `NFSE_EMISSAO_AUTOMATICA` | false |
 | `DIAS_CONFIRMACAO_AUTOMATICA_PLACAR` | 3 dias |
 | `RAIO_MAXIMO_BUSCA_PLANO_BASICO_KM` | 10 km |
 

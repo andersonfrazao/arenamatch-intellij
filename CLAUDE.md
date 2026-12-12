@@ -50,17 +50,22 @@ Crie as camadas na ordem: migration Flyway → Entity → Repository → DTO →
 
 O plano pertence ao `Usuario` (`planoAssinatura` + `statusPagamento` + `dataExpiracao`). **Toda decisão de acesso passa por `AssinaturaService`** (`temAcessoCompleto` / `validarAcessoCompleto`), sempre no backend.
 
+Desde a ARENA-112, esses três campos são uma **projeção** dos períodos de acesso (`concessao_acesso`, intervalos `[inicio, fim)` com origem `TRIAL`, `PAGAMENTO` ou `TOLERANCIA`). Só `ConcessaoAcessoService.recalcularProjecao` grava a projeção, sob trava do usuário. Nunca altere plano, status ou data direto no `usuario`, nem pela tela admin; para dar mais teste, use "Estender teste" (admin → Assinaturas).
+
 | Plano | Acesso |
 |---|---|
 | **Básico** (gratuito) | Agenda, busca, desafios, chat, registro manual de jogos. **Limites:** raio de busca máximo (`RAIO_MAXIMO_BUSCA_PLANO_BASICO_KM`, padrão 10 km) e intervalo entre desafios (`DIAS_INTERVALO_AGENDAMENTO_PLANO_BASICO`, padrão 15 dias; `0` desliga). **Sem** Ranking, Meu Scout e histórico de confrontos. |
-| **Trial** | Acesso completo enquanto `TRIAL/TRIAL` e não expirado (`DIAS_TRIAL`, padrão 90). Ao expirar, vira Básico + `EXPIRADO` (tarefa agendada). |
-| **PRO** | Acesso completo somente com `statusPagamento = PAGO`. |
-| **PREMIUM** | Existe no enum e inclui PRO (`incluiPro()`), também exigindo `PAGO`. Campeonatos ainda não estão na `main`. |
+| **Trial** | Acesso completo (PRO e PREMIUM) enquanto `TRIAL/TRIAL` e não expirado (`DIAS_TRIAL`, padrão **120**). Ao expirar, vira Básico + `EXPIRADO` (job de vigência). |
+| **PRO** | Acesso completo com `PAGO`, ou `ATRASADO` dentro da tolerância (`DIAS_TOLERANCIA_PAGAMENTO`, padrão 3 dias, até 23:59:59), **sempre com `dataExpiracao` futura**. Mensal: cartão recorrente ou Pix de 30 dias (`DIAS_VIGENCIA_PIX`). |
+| **PREMIUM** | Existe no enum e inclui PRO (`incluiPro()`), com a mesma regra de pagamento. Ainda não está à venda (ARENA-120); campeonatos ainda não estão na `main`. |
 
 - Limites e prazos vêm de `parametro_sistema` (via `ParametroSistemaService`). **Nunca** fixe esses números no código.
 - Recurso pago novo: validar no Service com `AssinaturaService`; na tela, o Bean só mostra o estado bloqueado e a chamada para o PRO (não esconder a funcionalidade).
 - Downgrade **não apaga dados**: só bloqueia o acesso até a reativação.
-- Pagamento recorrente (Mercado Pago, ARENA-60) ainda não existe; não prometa compra ou ativação automática na interface.
+- Pagamento (ARENA-60): Mercado Pago atrás de `integracao/pagamento/GatewayPagamento` (`arenamatch.pagamento.gateway=simulado` por padrão; o real só com credenciais em variável de ambiente). Acesso só é liberado pelo pagamento confirmado no backend (webhook/reconciliação), nunca pela URL de retorno. A venda só aparece com `vendaDisponivel` vindo da API: sem ela, a interface não promete compra.
+- Cancelamento mantém o acesso até `pago_ate`; desistência em 7 dias (`DIAS_ARREPENDIMENTO`) só na primeira contratação, uma vez a cada 12 meses, com devolução. CPF é obrigatório para contratar (nota fiscal).
+- NFS-e (ARENA-110): `integracao/nfse/EmissorNfse` (hoje só o simulado). Emissão automática desligada por padrão (`NFSE_EMISSAO_AUTOMATICA`); sem ela, o admin emite no portal e importa o XML.
+- Certificado, tokens e segredos do Mercado Pago e da NFS-e **nunca** no repositório; logs nunca com token, segredo, e-mail, CPF ou URL completa de checkout.
 
 ## Banco de dados e Flyway
 
@@ -69,7 +74,7 @@ O plano pertence ao `Usuario` (`planoAssinatura` + `statusPagamento` + `dataExpi
 - Enums são gravados como texto (`EnumType.STRING`). Não renomeie valores persistidos. `CategoriaDTO` ainda aceita o **ordinal**, então não reordene `Categoria`.
 - Dinheiro em código novo usa `BigDecimal` (`NUMERIC(12,2)`). `Time.valorTaxa` é `Double` legado; converta ao ler.
 - A modalidade de uma partida é imutável (trigger no banco). O ranking oficial vem só de `partida` com placar `CONFIRMADO`; jogos registrados manualmente (`partida_externa`) **nunca** pontuam no ranking oficial. Jogo registrado cancelado (`cancelada_em` preenchida) fica no histórico, mas não ocupa horário nem entra em indicadores: toda consulta de ocupação ou estatística filtra `cancelada_em IS NULL`.
-- Testes de repositório usam PostgreSQL real e descartável, habilitados por variável de ambiente (`ARENA67_TEST_DB_*`, `ARENA70_TEST_DB_*`, `ARENA105_TEST_DB_*`). Suba um container temporário (ex.: `postgres:15` em porta livre). Nunca aponte para o banco de desenvolvimento ou de produção.
+- Testes de repositório usam PostgreSQL real e descartável, habilitados por variável de ambiente (`ARENA67_TEST_DB_*`, `ARENA70_TEST_DB_*`, `ARENA105_TEST_DB_*`, `ARENA112_TEST_DB_*`). Suba um container temporário (ex.: `postgres:15` em porta livre). Nunca aponte para o banco de desenvolvimento ou de produção.
 
 ## Framework de UI e CSS
 
