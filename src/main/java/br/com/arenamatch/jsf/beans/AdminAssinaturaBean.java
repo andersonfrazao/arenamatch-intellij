@@ -3,8 +3,10 @@ package br.com.arenamatch.jsf.beans;
 import br.com.arenamatch.dto.AdminAssinaturaDetalheDTO;
 import br.com.arenamatch.dto.AdminUsuarioResumoDTO;
 import br.com.arenamatch.dto.EstenderTesteDTO;
+import br.com.arenamatch.dto.LiberacaoVendaDTO;
 import br.com.arenamatch.dto.PendenciasPagamentoDTO;
 import br.com.arenamatch.dto.SimulacaoPagamentoDTO;
+import br.com.arenamatch.enums.Perfil;
 import br.com.arenamatch.jsf.client.AdminAssinaturaClient;
 import br.com.arenamatch.jsf.client.AdminClient;
 import jakarta.annotation.PostConstruct;
@@ -20,7 +22,10 @@ import java.util.List;
 import lombok.Getter;
 import lombok.Setter;
 
-/** admin-assinaturas.xhtml: assinatura de um usuário (estender teste, reconciliar, simulador) e pendências (ARENA-119). */
+/**
+ * admin-assinaturas.xhtml: assinatura de um usuário (estender teste, reconciliar, simulador), liberação da venda
+ * (abrir para todos e pilotos) e pendências (ARENA-119).
+ */
 @Named
 @ViewScoped
 public class AdminAssinaturaBean implements Serializable {
@@ -29,7 +34,8 @@ public class AdminAssinaturaBean implements Serializable {
     private static final DateTimeFormatter DATA_HORA = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
 
     public static final int ABA_USUARIO = 0;
-    public static final int ABA_PENDENCIAS = 1;
+    public static final int ABA_VENDA = 1;
+    public static final int ABA_PENDENCIAS = 2;
 
     @Inject private AdminAssinaturaClient client;
     @Inject private AdminClient adminClient;
@@ -44,14 +50,21 @@ public class AdminAssinaturaBean implements Serializable {
     @Getter @Setter private Integer dias;
     @Getter @Setter private String motivo;
 
+    // ARENA-119: liberação da venda (aba Venda).
+    @Getter private LiberacaoVendaDTO venda;
+    @Getter @Setter private String termoBuscaPiloto;
+    @Getter @Setter private String observacaoPiloto;
+    @Getter private List<AdminUsuarioResumoDTO> candidatosPiloto = new ArrayList<>();
+
     @PostConstruct
     public void init() {
         String aba = MensagemTela.parametro("aba");
-        abaAtiva = "pendencias".equals(aba) ? ABA_PENDENCIAS : ABA_USUARIO;
+        abaAtiva = "pendencias".equals(aba) ? ABA_PENDENCIAS : "venda".equals(aba) ? ABA_VENDA : ABA_USUARIO;
         String usuario = MensagemTela.parametro("usuario");
         if (usuario != null && usuario.matches("\\d{1,18}")) {
             abrir(Long.valueOf(usuario));
         }
+        carregarVenda();
         carregarPendencias();
     }
 
@@ -156,8 +169,69 @@ public class AdminAssinaturaBean implements Serializable {
         }
     }
 
+    // ------------------------------------------------------------------ venda (ARENA-119)
+
+    public void carregarVenda() {
+        try {
+            venda = client.venda();
+        } catch (Exception e) {
+            MensagemTela.erro(e, "Falha ao carregar a situação da venda.");
+        }
+    }
+
+    public void alterarVenda(boolean abrir) {
+        try {
+            venda = client.alterarVenda(abrir);
+            MensagemTela.info("Venda", abrir ? "Venda do PRO aberta para todos." : "Venda fechada. Só os pilotos continuam vendo.");
+            carregarPendencias();
+        } catch (Exception e) {
+            MensagemTela.erro(e, "Não foi possível alterar a venda.");
+        }
+    }
+
+    public void buscarPiloto() {
+        if (termoBuscaPiloto == null || termoBuscaPiloto.trim().length() < 3) {
+            MensagemTela.aviso("Busca", "Digite pelo menos 3 caracteres.");
+            return;
+        }
+        try {
+            candidatosPiloto = adminClient.buscarUsuarios(termoBuscaPiloto.trim()).stream()
+                    .filter(u -> u.getPerfil() != Perfil.ADMIN)
+                    .toList();
+            if (candidatosPiloto.isEmpty()) {
+                MensagemTela.aviso("Busca", "Nenhum usuário de time encontrado.");
+            }
+        } catch (Exception e) {
+            MensagemTela.erro(e, "Falha ao buscar usuários.");
+        }
+    }
+
+    public void incluirPiloto(AdminUsuarioResumoDTO usuario) {
+        try {
+            venda = client.incluirPiloto(usuario.getId(), observacaoPiloto);
+            observacaoPiloto = null;
+            MensagemTela.info("Piloto incluído", usuario.getNome() + " já vê a venda do PRO.");
+        } catch (Exception e) {
+            MensagemTela.erro(e, "Não foi possível incluir o piloto.");
+        }
+    }
+
+    public void removerPiloto(LiberacaoVendaDTO.Piloto piloto) {
+        try {
+            venda = client.removerPiloto(piloto.getUsuarioId());
+            MensagemTela.info("Piloto removido", piloto.getNome() + " deixa de ver a venda. Quem já assina continua com o PRO.");
+        } catch (Exception e) {
+            MensagemTela.erro(e, "Não foi possível remover o piloto.");
+        }
+    }
+
+    public boolean isPiloto(Long usuarioId) {
+        return venda != null && usuarioId != null
+                && venda.getPilotos().stream().anyMatch(p -> usuarioId.equals(p.getUsuarioId()));
+    }
+
     public boolean isPodeEstenderTeste() {
-        return detalhe != null && !detalhe.isPagamentoVigente() && detalhe.getPerfil() != br.com.arenamatch.enums.Perfil.ADMIN;
+        return detalhe != null && !detalhe.isPagamentoVigente() && detalhe.getPerfil() != Perfil.ADMIN;
     }
 
     public String dataHora(LocalDateTime d) {

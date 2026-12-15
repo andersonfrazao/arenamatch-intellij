@@ -221,6 +221,136 @@
                     </div>
                 </p:tab>
 
+                <!-- ============================= VENDA ============================= -->
+                <!-- ARENA-119: liberação gradual da venda do PRO, gravada no banco (antes eram variáveis de ambiente). -->
+                <p:tab id="abaVenda" title="Venda">
+                    <h:panelGroup id="painelVenda" layout="block" styleClass="adm-secao">
+                        <ui:param name="v" value="#{adminAssinaturaBean.venda}"/>
+                        <ui:fragment rendered="#{v ne null}">
+                            <section class="am-card adm-secao" aria-labelledby="admVendaTitulo">
+                                <div class="adm-cabecalho">
+                                    <div class="min-w-0">
+                                        <h2 id="admVendaTitulo" class="adm-titulo">Situação da venda</h2>
+                                        <p class="adm-sub">Gateway: #{v.gateway} (#{v.ambiente})</p>
+                                    </div>
+                                    <span class="adm-venda-estado #{v.vendaHabilitada ? 'is-aberta' : ''}">
+                                        <i class="fas #{v.vendaHabilitada ? 'fa-store' : 'fa-store-slash'}" aria-hidden="true"></i>
+                                        #{v.vendaHabilitada ? 'Aberta para todos' : 'Só para pilotos'}
+                                    </span>
+                                </div>
+
+                                <ui:fragment rendered="#{not v.gatewayPronto}">
+                                    <div class="am-alert am-alert--danger" role="alert">
+                                        <i class="fas fa-triangle-exclamation" aria-hidden="true"></i>
+                                        <span>Ninguém vê a venda agora. #{v.motivoGatewayNaoPronto}</span>
+                                    </div>
+                                </ui:fragment>
+                                <p class="adm-sub">
+                                    #{v.vendaHabilitada
+                                        ? 'Todos os usuários de time veem a contratação do PRO nas telas Planos e Minha assinatura.'
+                                        : 'Só os usuários piloto abaixo veem a contratação do PRO. Os demais veem que a assinatura ainda não está aberta.'}
+                                    Fechar a venda não afeta quem já assina.
+                                </p>
+                                <div class="am-actions">
+                                    <p:commandButton rendered="#{not v.vendaHabilitada}" value="Abrir venda para todos" icon="fas fa-store"
+                                                     action="#{adminAssinaturaBean.alterarVenda(true)}" disabled="#{not v.gatewayPronto}"
+                                                     process="@this" update="painelVenda :formAssinaturas:abas:painelPendencias :formAssinaturas:msgs"
+                                                     styleClass="ui-button-success">
+                                        <p:confirm header="Abrir a venda" icon="fas fa-triangle-exclamation"
+                                                   message="Todos os usuários de time passam a ver a contratação do PRO. Abrir agora?"/>
+                                    </p:commandButton>
+                                    <p:commandButton rendered="#{v.vendaHabilitada}" value="Fechar venda para todos" icon="fas fa-store-slash"
+                                                     action="#{adminAssinaturaBean.alterarVenda(false)}"
+                                                     process="@this" update="painelVenda :formAssinaturas:abas:painelPendencias :formAssinaturas:msgs"
+                                                     styleClass="ui-button-secondary">
+                                        <p:confirm header="Fechar a venda" icon="fas fa-triangle-exclamation"
+                                                   message="Só os pilotos continuam vendo a contratação. Quem já assina não é afetado. Fechar agora?"/>
+                                    </p:commandButton>
+                                </div>
+                            </section>
+
+                            <section class="am-card adm-secao" aria-labelledby="admPilotosTitulo">
+                                <div>
+                                    <h2 id="admPilotosTitulo" class="adm-titulo">Usuários piloto (#{adminAssinaturaBean.total(v.pilotos)})</h2>
+                                    <p class="adm-sub">Veem a contratação do PRO mesmo com a venda fechada para todos.</p>
+                                </div>
+
+                                <h:panelGroup id="painelBuscaPiloto" layout="block" styleClass="am-stack">
+                                    <div class="adm-busca">
+                                        <div class="am-field">
+                                            <p:outputLabel for="termoPiloto" value="Buscar usuário por nome ou e-mail" styleClass="am-field-label"/>
+                                            <p:inputText id="termoPiloto" value="#{adminAssinaturaBean.termoBuscaPiloto}" placeholder="Pelo menos 3 caracteres"
+                                                         pt:type="search" pt:autocomplete="off" pt:enterkeyhint="search"/>
+                                        </div>
+                                        <p:commandButton id="botaoBuscarPiloto" value="Buscar" icon="fas fa-search" action="#{adminAssinaturaBean.buscarPiloto}"
+                                                         process="painelBuscaPiloto" update="painelBuscaPiloto :formAssinaturas:msgs"
+                                                         styleClass="ui-button-info font-bold"/>
+                                    </div>
+                                    <ui:fragment rendered="#{not empty adminAssinaturaBean.candidatosPiloto}">
+                                        <div class="am-field">
+                                            <p:outputLabel for="obsPiloto" value="Observação (opcional)" styleClass="am-field-label"/>
+                                            <p:inputText id="obsPiloto" value="#{adminAssinaturaBean.observacaoPiloto}" maxlength="200"
+                                                         placeholder="Ex.: time parceiro do teste"/>
+                                        </div>
+                                        <ul class="adm-lista">
+                                            <ui:repeat value="#{adminAssinaturaBean.candidatosPiloto}" var="c">
+                                                <li class="adm-usuario">
+                                                    <div class="min-w-0">
+                                                        <h3 class="adm-usuario-nome">#{c.nome}</h3>
+                                                        <p class="adm-usuario-email">#{c.email} · #{c.planoAssinatura}</p>
+                                                    </div>
+                                                    <p:commandButton value="#{adminAssinaturaBean.isPiloto(c.id) ? 'Já é piloto' : 'Incluir como piloto'}"
+                                                                     icon="fas #{adminAssinaturaBean.isPiloto(c.id) ? 'fa-check' : 'fa-user-plus'}"
+                                                                     disabled="#{adminAssinaturaBean.isPiloto(c.id) or not v.gatewayPronto}"
+                                                                     action="#{adminAssinaturaBean.incluirPiloto(c)}"
+                                                                     process="@this :formAssinaturas:abas:obsPiloto" update=":formAssinaturas:abas:painelVenda :formAssinaturas:msgs"
+                                                                     pt:aria-label="Incluir #{c.nome} como piloto" styleClass="ui-button-success"/>
+                                                </li>
+                                            </ui:repeat>
+                                        </ul>
+                                    </ui:fragment>
+                                    <p:defaultCommand target="botaoBuscarPiloto" scope="painelBuscaPiloto"/>
+                                </h:panelGroup>
+
+                                <ui:fragment rendered="#{empty v.pilotos}">
+                                    <div class="am-empty">
+                                        <i class="fas fa-user-astronaut" aria-hidden="true"></i>
+                                        <span>Nenhum piloto. Busque um usuário acima para incluir.</span>
+                                    </div>
+                                </ui:fragment>
+                                <ui:fragment rendered="#{not empty v.pilotos}">
+                                    <div class="am-table-scroll">
+                                        <table class="assinatura-tabela">
+                                            <thead><tr><th scope="col">Usuário</th><th scope="col">Time</th><th scope="col">Incluído em</th>
+                                                <th scope="col">Por</th><th scope="col">Observação</th><th scope="col">Ações</th></tr></thead>
+                                            <tbody>
+                                                <ui:repeat value="#{v.pilotos}" var="pl">
+                                                    <tr>
+                                                        <td class="am-text-break"><strong>#{pl.nome}</strong><br/><span class="assinatura-meta">#{pl.email}</span></td>
+                                                        <td>#{empty pl.time ? '—' : pl.time}</td>
+                                                        <td>#{adminAssinaturaBean.dataHora(pl.incluidoEm)}</td>
+                                                        <td>#{empty pl.incluidoPor ? '—' : pl.incluidoPor}</td>
+                                                        <td class="am-text-break">#{empty pl.observacao ? '—' : pl.observacao}</td>
+                                                        <td class="assinatura-tabela-acoes">
+                                                            <p:commandButton value="Remover" icon="fas fa-user-minus" action="#{adminAssinaturaBean.removerPiloto(pl)}"
+                                                                             process="@this" update=":formAssinaturas:abas:painelVenda :formAssinaturas:msgs"
+                                                                             pt:aria-label="Remover #{pl.nome} dos pilotos"
+                                                                             styleClass="ui-button-sm ui-button-danger ui-button-outlined">
+                                                                <p:confirm header="Remover piloto" icon="fas fa-triangle-exclamation"
+                                                                           message="#{pl.nome} deixa de ver a contratação. Se já assina, continua com o PRO. Remover?"/>
+                                                            </p:commandButton>
+                                                        </td>
+                                                    </tr>
+                                                </ui:repeat>
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                </ui:fragment>
+                            </section>
+                        </ui:fragment>
+                    </h:panelGroup>
+                </p:tab>
+
                 <!-- =========================== PENDÊNCIAS =========================== -->
                 <p:tab id="abaPendencias" title="Pendências">
                     <h:panelGroup id="painelPendencias" layout="block" styleClass="adm-secao">
@@ -275,6 +405,11 @@
                     </h:panelGroup>
                 </p:tab>
             </p:tabView>
+
+            <p:confirmDialog global="true" responsive="true" width="420">
+                <p:commandButton value="Sim" type="button" styleClass="ui-confirmdialog-yes" icon="fas fa-check"/>
+                <p:commandButton value="Não" type="button" styleClass="ui-confirmdialog-no ui-button-secondary ui-button-outlined" icon="fas fa-xmark"/>
+            </p:confirmDialog>
         </h:form>
     </ui:define>
 </ui:composition>

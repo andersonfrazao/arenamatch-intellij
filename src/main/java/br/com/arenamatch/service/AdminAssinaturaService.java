@@ -71,6 +71,7 @@ public class AdminAssinaturaService {
     private final HistoricoAssinaturaService historicoService;
     private final GatewayPagamento gateway;
     private final PagamentoProperties properties;
+    private final LiberacaoVendaService liberacaoVenda;
     private final TransactionTemplate transactionTemplate;
     private final Clock clock;
 
@@ -86,6 +87,7 @@ public class AdminAssinaturaService {
                                   EventoGatewayService eventoGatewayService, OperacaoPendenteService operacaoService,
                                   ConcessaoAcessoService concessaoService, HistoricoAssinaturaService historicoService,
                                   GatewayPagamento gateway, PagamentoProperties properties,
+                                  LiberacaoVendaService liberacaoVenda,
                                   TransactionTemplate transactionTemplate, Clock clock) {
         this.usuarioRepository = usuarioRepository;
         this.assinaturaRepository = assinaturaRepository;
@@ -107,6 +109,7 @@ public class AdminAssinaturaService {
         this.historicoService = historicoService;
         this.gateway = gateway;
         this.properties = properties;
+        this.liberacaoVenda = liberacaoVenda;
         this.transactionTemplate = transactionTemplate;
         this.clock = clock;
     }
@@ -230,7 +233,7 @@ public class AdminAssinaturaService {
         usuarioAutenticado.exigirAdmin();
         LocalDateTime agora = LocalDateTime.now(clock);
         PendenciasPagamentoDTO dto = new PendenciasPagamentoDTO();
-        dto.setVendaHabilitada(properties.isVendaHabilitada());
+        dto.setVendaHabilitada(liberacaoVenda.isVendaHabilitada());
         dto.setGateway(properties.isGatewaySimulado() ? "Simulado (sem cobrança real)" : "Mercado Pago");
         dto.setAmbiente(gateway.ambiente().name());
         dto.setEventosPendentes(eventoRepository.countByEstado(EstadoEventoGateway.PENDENTE));

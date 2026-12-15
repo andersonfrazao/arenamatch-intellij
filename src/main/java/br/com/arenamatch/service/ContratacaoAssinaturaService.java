@@ -60,6 +60,7 @@ public class ContratacaoAssinaturaService {
     private final ParametroSistemaService parametroService;
     private final CpfValidator cpfValidator;
     private final PagamentoProperties properties;
+    private final LiberacaoVendaService liberacaoVenda;
     private final TransactionTemplate transactionTemplate;
     private final Clock clock;
 
@@ -71,6 +72,7 @@ public class ContratacaoAssinaturaService {
                                         HistoricoAssinaturaService historicoService,
                                         OperacaoPendenteService operacaoService, ParametroSistemaService parametroService,
                                         CpfValidator cpfValidator, PagamentoProperties properties,
+                                        LiberacaoVendaService liberacaoVenda,
                                         TransactionTemplate transactionTemplate, Clock clock) {
         this.gateway = gateway;
         this.assinaturaRepository = assinaturaRepository;
@@ -85,6 +87,7 @@ public class ContratacaoAssinaturaService {
         this.parametroService = parametroService;
         this.cpfValidator = cpfValidator;
         this.properties = properties;
+        this.liberacaoVenda = liberacaoVenda;
         this.transactionTemplate = transactionTemplate;
         this.clock = clock;
     }
@@ -105,7 +108,7 @@ public class ContratacaoAssinaturaService {
         Optional<Assinatura> agendada = assinaturaRepository.findFirstByUsuarioIdAndEstado(usuario.getId(),
                 EstadoAssinatura.CANCELAMENTO_AGENDADO);
         // Desligar a venda não impede quem já assina de reativar.
-        if (!properties.isVendaDisponivelPara(usuario.getEmail()) && agendada.isEmpty()) {
+        if (!liberacaoVenda.isVendaDisponivelPara(usuario) && agendada.isEmpty()) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "A assinatura do PRO ainda não está disponível.");
         }
         if (!dto.isAceiteTermos()) {

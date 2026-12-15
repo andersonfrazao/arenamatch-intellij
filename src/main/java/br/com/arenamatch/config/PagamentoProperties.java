@@ -2,16 +2,16 @@ package br.com.arenamatch.config;
 
 import br.com.arenamatch.enums.AmbientePagamento;
 import jakarta.annotation.PostConstruct;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Locale;
 import lombok.Getter;
 import lombok.Setter;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.stereotype.Component;
 
 /**
  * Configuração da cobrança (ARENA-113). Os valores vêm de variáveis de ambiente; nenhuma credencial no repositório.
+ * Abrir a venda e escolher os pilotos é feito no banco, pelo admin (ARENA-119, LiberacaoVendaService).
  * Desligar a venda nunca desliga webhook, reconciliação, cancelamento e arrependimento.
  */
 @Component
@@ -20,12 +20,11 @@ import org.springframework.stereotype.Component;
 @Setter
 public class PagamentoProperties {
 
+    private static final Logger LOG = LoggerFactory.getLogger(PagamentoProperties.class);
+
     public static final String GATEWAY_SIMULADO = "simulado";
     public static final String GATEWAY_MERCADO_PAGO = "mercadopago";
 
-    private boolean vendaHabilitada;
-    /** E-mails das contas piloto, separados por vírgula: veem a venda mesmo com ela desligada. */
-    private List<String> usuariosPiloto = new ArrayList<>();
     private boolean migracaoTeste120;
     /** simulado (padrão, para desenvolvimento e homologação) ou mercadopago. */
     private String gateway = GATEWAY_SIMULADO;
@@ -52,18 +51,21 @@ public class PagamentoProperties {
         return GATEWAY_SIMULADO.equalsIgnoreCase(gateway);
     }
 
-    public boolean isPiloto(String email) {
-        if (email == null) {
-            return false;
+    /**
+     * Por que o gateway configurado não pode vender agora, ou null quando pode: o simulado não vende em produção e o
+     * Mercado Pago só vende com as três credenciais.
+     */
+    public String motivoGatewayNaoPronto() {
+        if (isGatewaySimulado()) {
+            return mercadopago.getAmbiente() == AmbientePagamento.PRODUCAO
+                    ? "O gateway simulado não pode vender em produção. Configure PAGAMENTO_GATEWAY=mercadopago."
+                    : null;
         }
-        String normalizado = email.trim().toLowerCase(Locale.ROOT);
-        return usuariosPiloto.stream()
-                .filter(e -> e != null && !e.isBlank())
-                .anyMatch(e -> e.trim().toLowerCase(Locale.ROOT).equals(normalizado));
-    }
-
-    public boolean isVendaDisponivelPara(String email) {
-        return vendaHabilitada || isPiloto(email);
+        if (!temTexto(mercadopago.getAccessToken()) || !temTexto(mercadopago.getWebhookSecret())
+                || !temTexto(mercadopago.getContaRecebedora())) {
+            return "Faltam credenciais do Mercado Pago (MP_ACCESS_TOKEN, MP_WEBHOOK_SECRET ou MP_CONTA_RECEBEDORA).";
+        }
+        return null;
     }
 
     public String getRetornoUrlEfetiva() {
@@ -75,22 +77,15 @@ public class PagamentoProperties {
                 : urlPublica + "/api/pagamentos/webhooks/mercadopago";
     }
 
-    /** Fail fast: com a venda aberta, faltar credencial do Mercado Pago impede a aplicação de subir. */
+    /**
+     * A venda é aberta no banco (ARENA-119), então a subida não falha mais: só avisa. Enquanto o gateway não estiver
+     * pronto, ninguém vê a venda e o admin não consegue abri-la nem incluir pilotos.
+     */
     @PostConstruct
-    void validar() {
-        boolean vendeAlguem = vendaHabilitada || usuariosPiloto.stream().anyMatch(e -> e != null && !e.isBlank());
-        if (!vendeAlguem) {
-            return;
-        }
-        if (isGatewaySimulado()) {
-            if (mercadopago.getAmbiente() == AmbientePagamento.PRODUCAO) {
-                throw new IllegalStateException("Venda habilitada em PRODUCAO com o gateway simulado. Configure PAGAMENTO_GATEWAY=mercadopago.");
-            }
-            return;
-        }
-        if (!temTexto(mercadopago.getAccessToken()) || !temTexto(mercadopago.getWebhookSecret())
-                || !temTexto(mercadopago.getContaRecebedora())) {
-            throw new IllegalStateException("Venda habilitada sem MP_ACCESS_TOKEN, MP_WEBHOOK_SECRET ou MP_CONTA_RECEBEDORA.");
+    void avisarGatewayNaoPronto() {
+        String motivo = motivoGatewayNaoPronto();
+        if (motivo != null) {
+            LOG.warn("Venda do PRO indisponível: {}", motivo);
         }
     }
 

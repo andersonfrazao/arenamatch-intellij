@@ -63,6 +63,7 @@ public class AssinaturaConsultaService {
     private final NotaFiscalService notaFiscalService;
     private final CpfValidator cpfValidator;
     private final PagamentoProperties properties;
+    private final LiberacaoVendaService liberacaoVenda;
     private final Clock clock;
 
     public AssinaturaConsultaService(AssinaturaRepository assinaturaRepository, CobrancaRepository cobrancaRepository,
@@ -71,7 +72,8 @@ public class AssinaturaConsultaService {
                                      ConcessaoAcessoRepository concessaoRepository, PlanoOfertaRepository ofertaRepository,
                                      UsuarioAutenticadoService usuarioAutenticado,
                                      CancelamentoAssinaturaService cancelamentoService, NotaFiscalService notaFiscalService,
-                                     CpfValidator cpfValidator, PagamentoProperties properties, Clock clock) {
+                                     CpfValidator cpfValidator, PagamentoProperties properties,
+                                     LiberacaoVendaService liberacaoVenda, Clock clock) {
         this.assinaturaRepository = assinaturaRepository;
         this.cobrancaRepository = cobrancaRepository;
         this.pagamentoRepository = pagamentoRepository;
@@ -84,6 +86,7 @@ public class AssinaturaConsultaService {
         this.notaFiscalService = notaFiscalService;
         this.cpfValidator = cpfValidator;
         this.properties = properties;
+        this.liberacaoVenda = liberacaoVenda;
         this.clock = clock;
     }
 
@@ -100,7 +103,7 @@ public class AssinaturaConsultaService {
             item.setMoeda(o.getMoeda());
             dto.getOfertas().add(item);
         }
-        dto.setVendaDisponivel(!dto.getOfertas().isEmpty() && properties.isVendaDisponivelPara(usuarioAutenticado.emailOpcional()));
+        dto.setVendaDisponivel(!dto.getOfertas().isEmpty() && liberacaoVenda.isVendaDisponivelParaEmail(usuarioAutenticado.emailOpcional()));
         return dto;
     }
 
@@ -113,7 +116,7 @@ public class AssinaturaConsultaService {
         dto.setStatusPagamento(u.getStatusPagamento());
         dto.setAcessoAte(u.getDataExpiracao());
         dto.setOrigemAcesso(origemAcesso(u, agora));
-        dto.setVendaDisponivel(properties.isVendaDisponivelPara(u.getEmail()));
+        dto.setVendaDisponivel(liberacaoVenda.isVendaDisponivelPara(u));
         dto.setCpfCadastrado(cpfValidator.isValido(u.getCpf()));
         dto.setEmailSugerido(u.getEmail());
         dto.setVersaoTermos(properties.getVersaoTermos());

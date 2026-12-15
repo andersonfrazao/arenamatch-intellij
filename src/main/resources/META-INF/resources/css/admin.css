@@ -283,6 +283,28 @@
     .adm-edicao--vazia { display: block; }
 }
 
+/* ARENA-119: selo da situação da venda (aba Venda de Assinaturas). Fechada = só pilotos (atenção); aberta = sucesso. */
+.adm-venda-estado {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--am-space-2);
+    padding: var(--am-space-1) var(--am-space-3);
+    border: 1px solid var(--am-color-warning-border);
+    border-radius: var(--am-radius-pill);
+    background: var(--am-color-warning-bg);
+    color: var(--am-color-warning-text);
+    font-size: .74rem;
+    font-weight: 900;
+    text-transform: uppercase;
+    white-space: nowrap;
+}
+
+.adm-venda-estado.is-aberta {
+    border-color: var(--am-color-success-border);
+    background: var(--am-color-success-bg);
+    color: var(--am-color-success-text);
+}
+
 /* ARENA-119: atalho da edição do usuário para a tela de Assinaturas. */
 .adm-link-assinatura {
     justify-content: flex-start;
