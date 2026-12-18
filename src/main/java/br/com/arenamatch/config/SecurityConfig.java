@@ -47,8 +47,9 @@ public class SecurityConfig {
                     "/api/cadastro/endereco/cep",
                     "/api/cadastro/endereco/coordenadas"
                 ).permitAll()
+                // ARENA-121: a conta ADMIN só administra e a conta de time só joga.
                 .requestMatchers("/api/admin/**").hasRole("ADMIN")
-                .requestMatchers("/api/**").authenticated()
+                .requestMatchers("/api/**").hasRole("REPRESENTANTE")
                 .anyRequest().permitAll()
             )
             .exceptionHandling(exception -> exception

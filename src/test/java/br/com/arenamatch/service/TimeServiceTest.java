@@ -328,15 +328,21 @@ class TimeServiceTest {
     }
 
     @Test
-    void devePermitirRankingParaAdministradorSemPlano() {
+    void administradorNaoTemMaisAtalhoParaORanking() {
+        // ARENA-121: o perfil ADMIN não dá acesso PRO; vale só o plano.
         usuario.setPerfil(Perfil.ADMIN);
         usuario.setPlanoAssinatura(PlanoAssinatura.BASICO);
         usuario.setStatusPagamento(StatusPagamento.EXPIRADO);
 
         when(usuarioRepository.findByEmail("time@arena.com")).thenReturn(Optional.of(usuario));
-        when(partidaRepository.buscarRankingPorModalidade("FUTEBOL_CAMPO")).thenReturn(List.of());
+        when(assinaturaService.atualizarTrialExpirado(usuario)).thenReturn(usuario);
+        when(assinaturaService.temAcessoCompleto(usuario)).thenReturn(false);
 
-        assertEquals(0, timeService.buscarRankingGeral().size());
+        ResponseStatusException erro = assertThrows(
+                ResponseStatusException.class,
+                () -> timeService.buscarRankingGeral());
+
+        assertEquals(403, erro.getStatusCode().value());
     }
 
     @Test

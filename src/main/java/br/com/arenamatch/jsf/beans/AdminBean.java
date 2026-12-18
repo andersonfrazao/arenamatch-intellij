@@ -3,7 +3,6 @@ package br.com.arenamatch.jsf.beans;
 import br.com.arenamatch.dto.AdminParametroSistemaDTO;
 import br.com.arenamatch.dto.AdminUsuarioEdicaoDTO;
 import br.com.arenamatch.dto.AdminUsuarioResumoDTO;
-import br.com.arenamatch.enums.Perfil;
 import br.com.arenamatch.enums.PlanoAssinatura;
 import br.com.arenamatch.enums.StatusPagamento;
 import br.com.arenamatch.enums.StatusUsuario;
@@ -38,6 +37,13 @@ public class AdminBean implements Serializable {
     @Getter
     private List<AdminParametroSistemaDTO> parametros = new ArrayList<>();
 
+    /** Aba aberta do painel (ARENA-121): o menu do admin abre a aba pelo parâmetro "aba". */
+    @Getter @Setter
+    private int abaAtiva = ABA_USUARIOS;
+
+    public static final int ABA_USUARIOS = 0;
+    public static final int ABA_PARAMETROS = 1;
+
     @Inject
     private AdminClient adminClient;
 
@@ -51,6 +57,8 @@ public class AdminBean implements Serializable {
             return;
         }
 
+        String aba = FacesContext.getCurrentInstance().getExternalContext().getRequestParameterMap().get("aba");
+        abaAtiva = "parametros".equals(aba) ? ABA_PARAMETROS : ABA_USUARIOS;
         carregarParametros();
     }
 
@@ -115,10 +123,6 @@ public class AdminBean implements Serializable {
 
     public StatusUsuario[] getStatusUsuarioOptions() {
         return StatusUsuario.values();
-    }
-
-    public Perfil[] getPerfilOptions() {
-        return Perfil.values();
     }
 
     public PlanoAssinatura[] getPlanoAssinaturaOptions() {

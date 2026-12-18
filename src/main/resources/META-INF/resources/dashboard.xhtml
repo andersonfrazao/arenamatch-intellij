@@ -12,20 +12,7 @@
 
         <div class="dsh">
 
-            <!-- Administrador: não tem time; o atalho é a administração. -->
-            <ui:fragment rendered="#{sessaoBean.admin}">
-                <section class="am-card dsh-cartao dsh-cartao--admin" aria-labelledby="dshAdminTitulo">
-                    <div class="dsh-cartao-texto">
-                        <h2 id="dshAdminTitulo" class="dsh-titulo">Olá, #{sessaoBean.usuarioLogado.nome}!</h2>
-                        <p class="dsh-texto">Você entrou como administrador. Usuários, planos e parâmetros ficam na administração.</p>
-                    </div>
-                    <div class="am-actions">
-                        <p:button value="Abrir administração" outcome="/admin" icon="fas fa-user-shield"
-                                  styleClass="ui-button-info font-bold"/>
-                    </div>
-                </section>
-            </ui:fragment>
-
+            <!-- ARENA-121: o administrador não chega aqui (o filtro o leva ao painel administrativo). -->
             <ui:fragment rendered="#{not sessaoBean.admin}">
 
                 <!-- Falha ao carregar o time (o bean registra o erro e segue sem dados). -->

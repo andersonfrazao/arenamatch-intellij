@@ -189,8 +189,7 @@
     .dsh-grade > .dsh-cartao { height: 100%; }
     .dsh-cartao--ligas { grid-template-rows: 1fr auto; }
 
-    .dsh-cartao--busca,
-    .dsh-cartao--admin {
+    .dsh-cartao--busca {
         grid-template-columns: minmax(0, 1fr) auto;
         align-items: center;
         gap: var(--am-space-6);

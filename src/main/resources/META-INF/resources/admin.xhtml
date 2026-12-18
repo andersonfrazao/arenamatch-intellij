@@ -6,7 +6,7 @@
                 xmlns:pt="http://xmlns.jcp.org/jsf/passthrough"
                 template="/WEB-INF/template/layout.xhtml">
 
-    <ui:define name="tituloPagina">Administração</ui:define>
+    <ui:define name="tituloPagina">Painel administrativo</ui:define>
     <ui:define name="subtituloPagina">Usuários e parâmetros do sistema</ui:define>
 
     <ui:define name="conteudo">
@@ -15,7 +15,9 @@
         <!-- Sem growl local: cada ação mostra validação e resultado junto dela
              (p:messages filtrado pela origem da requisição). -->
         <h:form id="formAdmin">
-            <p:tabView id="abasAdmin" styleClass="adm-abas">
+            <!-- touchable="false": o arrastar entre abas exige uma biblioteca de swipe que o
+                 PrimeFaces não carrega aqui, e no celular dava erro no console ao montar as abas. -->
+            <p:tabView id="abasAdmin" styleClass="adm-abas" activeIndex="#{adminBean.abaAtiva}" touchable="false">
 
                 <!-- ============================ USUÁRIOS ============================ -->
                 <p:tab id="abaUsuarios" title="Usuários">
@@ -104,11 +106,10 @@
                                         </div>
 
                                         <div class="am-form-grid am-form-grid--2">
+                                            <!-- ARENA-121: o perfil não muda pela tela; contas ADMIN são criadas por script. -->
                                             <div class="am-field">
-                                                <p:outputLabel for="perfil" value="Perfil" styleClass="am-field-label"/>
-                                                <p:selectOneMenu id="perfil" value="#{adminBean.usuarioSelecionado.perfil}">
-                                                    <f:selectItems value="#{adminBean.perfilOptions}" var="op" itemLabel="#{op}" itemValue="#{op}"/>
-                                                </p:selectOneMenu>
+                                                <span class="am-field-label" id="admPerfilRotulo">Perfil</span>
+                                                <span class="adm-campo-fixo" aria-labelledby="admPerfilRotulo">#{adminBean.usuarioSelecionado.perfil}</span>
                                             </div>
                                             <div class="am-field">
                                                 <p:outputLabel for="statusUsuario" value="Status do usuário" styleClass="am-field-label"/>

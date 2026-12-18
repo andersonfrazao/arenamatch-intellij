@@ -49,16 +49,19 @@ public class FiltroAutenticacao implements Filter {
         // 3. VERIFICAÇÃO DE SESSÃO
         boolean isLogado = (session != null && session.getAttribute("usuarioAutenticado") != null);
         boolean isAdminPage = url.endsWith("admin.xhtml");
+        boolean isUsuarioAdmin = isUsuarioAdmin(session);
 
-        if (isAdminPage && !isUsuarioAdmin(session)) {
-            boolean isAjax = "partial/ajax".equals(req.getHeader("Faces-Request"));
+        if (isAdminPage && !isUsuarioAdmin) {
+            redirecionar(req, res, path + "/minha-agenda.xhtml");
+            return;
+        }
 
-            if (isAjax) {
-                res.setContentType("text/xml");
-                res.getWriter().printf("<?xml version=\"1.0\" encoding=\"UTF-8\"?><partial-response><redirect url=\"%s\"></redirect></partial-response>", path + "/minha-agenda.xhtml");
-            } else {
-                res.sendRedirect(path + "/minha-agenda.xhtml");
-            }
+        // ARENA-121: a conta ADMIN só administra. Fora do painel, só login, páginas
+        // institucionais e privacidade; agenda, busca, chat, cadastro etc. voltam para o painel.
+        boolean isPaginaLivreParaAdmin = isAdminPage || isLoginPage || isInstitutionalPage || url.contains("privacidade");
+        // Recursos do JSF (CSS/JS) também terminam em .xhtml (jakarta.faces.resource/...css.xhtml).
+        if (isUsuarioAdmin && url.endsWith(".xhtml") && !isResource && !isPaginaLivreParaAdmin) {
+            redirecionar(req, res, path + "/admin.xhtml");
             return;
         }
 
@@ -66,15 +69,17 @@ public class FiltroAutenticacao implements Filter {
             // Se estiver logado ou for página pública/recurso, segue o jogo!
             chain.doFilter(request, response);
         } else {
-            // BLOQUEIO: Se for AJAX, precisa de um XML especial pro PrimeFaces não travar
-            boolean isAjax = "partial/ajax".equals(req.getHeader("Faces-Request"));
+            redirecionar(req, res, path + "/login.xhtml");
+        }
+    }
 
-            if (isAjax) {
-                res.setContentType("text/xml");
-                res.getWriter().printf("<?xml version=\"1.0\" encoding=\"UTF-8\"?><partial-response><redirect url=\"%s\"></redirect></partial-response>", path + "/login.xhtml");
-            } else {
-                res.sendRedirect(path + "/login.xhtml");
-            }
+    /** Redireciona; numa requisição AJAX do JSF, responde o XML que o PrimeFaces entende. */
+    private void redirecionar(HttpServletRequest req, HttpServletResponse res, String destino) throws IOException {
+        if ("partial/ajax".equals(req.getHeader("Faces-Request"))) {
+            res.setContentType("text/xml");
+            res.getWriter().printf("<?xml version=\"1.0\" encoding=\"UTF-8\"?><partial-response><redirect url=\"%s\"></redirect></partial-response>", destino);
+        } else {
+            res.sendRedirect(destino);
         }
     }
 

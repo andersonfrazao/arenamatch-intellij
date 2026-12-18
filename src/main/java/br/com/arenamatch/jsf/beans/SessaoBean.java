@@ -161,8 +161,7 @@ public class SessaoBean implements Serializable {
         if (!isAcessoCompleto()) {
             return "BLOQUEADO";
         }
-        boolean admin = Perfil.ADMIN.equals(usuarioLogado.getPerfil());
-        return !admin && usuarioLogado.getPlanoAssinatura() == PlanoAssinatura.TRIAL ? "EM_TESTE" : "ATIVADO";
+        return usuarioLogado.getPlanoAssinatura() == PlanoAssinatura.TRIAL ? "EM_TESTE" : "ATIVADO";
     }
 
     /** Etiqueta de "Recursos PREMIUM" no menu: plano PREMIUM com pagamento em dia. */
@@ -179,10 +178,7 @@ public class SessaoBean implements Serializable {
             return false;
         }
 
-        if (Perfil.ADMIN.equals(usuarioLogado.getPerfil())) {
-            return true;
-        }
-
+        // ARENA-121: o perfil ADMIN não dá acesso PRO (a conta ADMIN nem usa as telas de time).
         boolean proValido = usuarioLogado.getPlanoAssinatura() != null && usuarioLogado.getPlanoAssinatura().incluiPro()
                 && usuarioLogado.getStatusPagamento() == StatusPagamento.PAGO;
         boolean trialValido = usuarioLogado.getPlanoAssinatura() == PlanoAssinatura.TRIAL
