@@ -243,6 +243,81 @@
     color: var(--am-color-danger);
 }
 
+/* ---------------------------------------------------------------- Pix na nossa tela (ARENA-123) */
+
+.assinatura-pix {
+    gap: var(--am-space-4);
+}
+
+.assinatura-pix-valor {
+    margin: 0;
+    color: var(--am-color-text-strong, #ffffff);
+    font-size: 1.75rem;
+    font-weight: 800;
+}
+
+.assinatura-pix-passos {
+    margin: 0;
+    padding-left: 1.25rem;
+    color: var(--am-color-text);
+    text-align: left;
+    line-height: var(--am-line-height);
+}
+
+.assinatura-pix-passos li + li {
+    margin-top: var(--am-space-1);
+}
+
+/* O QR Code fica sobre fundo branco (leitura pelos apps de banco), mesmo no tema escuro. */
+.assinatura-pix-qr {
+    width: 220px;
+    max-width: 100%;
+    height: auto;
+    padding: var(--am-space-2);
+    border-radius: var(--am-radius-md);
+    background: #ffffff;
+}
+
+.assinatura-pix-codigo {
+    width: 100%;
+    text-align: left;
+}
+
+.assinatura-pix-texto {
+    width: 100%;
+    min-height: 5.5rem;
+    padding: var(--am-space-2) var(--am-space-3);
+    border: 1px solid var(--am-color-border-strong, #334155);
+    border-radius: var(--am-radius-sm);
+    background: rgba(15, 23, 42, 0.85);
+    color: var(--am-color-text);
+    font-family: Consolas, "Courier New", monospace;
+    font-size: var(--am-font-size-sm);
+    word-break: break-all;
+    resize: none;
+}
+
+.assinatura-pix-copiar {
+    width: 100%;
+    min-height: 48px;
+    margin-top: var(--am-space-2);
+}
+
+.assinatura-pix-copiado {
+    display: block;
+    min-height: 1.25rem;
+    margin-top: var(--am-space-1);
+    color: var(--am-color-success);
+    font-size: var(--am-font-size-sm);
+}
+
+.assinatura-pix-aguardando {
+    margin: 0;
+    color: var(--am-color-text-muted);
+    font-size: var(--am-font-size-sm);
+}
+
+
 /* ---------------------------------------------------------------- admin */
 
 .assinatura-simulador {

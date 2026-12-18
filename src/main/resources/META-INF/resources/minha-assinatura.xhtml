@@ -205,7 +205,7 @@
 
                                 <ui:fragment rendered="#{not minhaAssinaturaBean.cartaoSelecionado and not a.podeReativar}">
                                     <div class="am-actions am-actions--end">
-                                        <p:commandButton value="Continuar para o pagamento" icon="fas fa-lock"
+                                        <p:commandButton value="Gerar Pix" icon="fas fa-qrcode"
                                                          action="#{minhaAssinaturaBean.assinar}"
                                                          process="painelContratacao" update="painelContratacao msgs"
                                                          styleClass="ui-button-success font-bold"/>
@@ -214,7 +214,7 @@
                                 <p class="assinatura-ajuda"><i class="fas fa-shield-halved" aria-hidden="true"></i>
                                     #{minhaAssinaturaBean.cartaoSelecionado
                                       ? 'Os dados do cartão vão direto para o Mercado Pago. O Arena Match não recebe nem guarda o número do seu cartão.'
-                                      : 'O Pix é pago no Mercado Pago, sem precisar de conta.'}</p>
+                                      : 'O código Pix aparece aqui mesmo: é só copiar e colar no app do seu banco, sem precisar de conta no Mercado Pago.'}</p>
                             </h:panelGroup>
                         </section>
                     </ui:fragment>

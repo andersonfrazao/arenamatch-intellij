@@ -153,7 +153,9 @@ public class MercadoPagoGateway implements GatewayPagamento {
         corpo.put("external_reference", novo.referencia());
         if (novo.somentePix()) {
             ArrayNode excluidos = corpo.putObject("payment_methods").putArray("excluded_payment_types");
-            for (String tipo : List.of("credit_card", "debit_card", "ticket", "atm", "prepaid_card", "account_money")) {
+            // O saldo da conta (account_money) não pode ser excluído: o Mercado Pago recusa a preferência
+            // ("account_money cannot be excluded", sandbox em 18/12/2026). Quem não entra na conta só vê o Pix.
+            for (String tipo : List.of("credit_card", "debit_card", "ticket", "atm", "prepaid_card")) {
                 excluidos.addObject().put("id", tipo);
             }
         }
@@ -167,6 +169,32 @@ public class MercadoPagoGateway implements GatewayPagamento {
         corpo.put("auto_return", "approved");
         JsonNode r = post("/checkout/preferences", corpo, novo.referencia());
         return new Checkout(r.path("id").asText(), r.path("init_point").asText(), novo.expiraEm());
+    }
+
+    @Override
+    public PixGerado criarPix(NovoPix novo) {
+        JsonNode r = post("/v1/payments", corpoPix(novo), novo.chaveIdempotencia());
+        JsonNode dados = r.path("point_of_interaction").path("transaction_data");
+        String copiaECola = texto(dados, "qr_code");
+        if (copiaECola == null || copiaECola.isBlank()) {
+            // Sem código: conta sem chave Pix cadastrada ou Pix indisponível no Mercado Pago.
+            throw new RecusouException("Mercado Pago nao devolveu o codigo Pix (pagamento " + r.path("id").asText() + ")");
+        }
+        return new PixGerado(r.path("id").asText(), copiaECola, texto(dados, "qr_code_base64"), novo.expiraEm());
+    }
+
+    ObjectNode corpoPix(NovoPix novo) {
+        ObjectNode corpo = objectMapper.createObjectNode();
+        corpo.put("transaction_amount", novo.valor());
+        corpo.put("description", novo.descricao());
+        corpo.put("payment_method_id", "pix");
+        corpo.put("external_reference", novo.referencia());
+        corpo.put("date_of_expiration", formatar(novo.expiraEm()));
+        if (novo.urlNotificacao() != null && novo.urlNotificacao().startsWith("https://")) {
+            corpo.put("notification_url", novo.urlNotificacao());
+        }
+        corpo.putObject("payer").put("email", novo.emailPagador());
+        return corpo;
     }
 
     @Override

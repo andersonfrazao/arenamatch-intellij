@@ -3,6 +3,7 @@ package br.com.arenamatch.service;
 import br.com.arenamatch.config.PagamentoProperties;
 import br.com.arenamatch.dto.CheckoutDTO;
 import br.com.arenamatch.dto.ContratacaoDTO;
+import br.com.arenamatch.dto.PixDTO;
 import br.com.arenamatch.dto.SituacaoCheckoutDTO;
 import br.com.arenamatch.entity.Assinatura;
 import br.com.arenamatch.entity.Cobranca;
@@ -256,22 +257,13 @@ public class ContratacaoAssinaturaService {
                 }
                 return new CheckoutDTO(acompanhamento, i.referencia());
             }
-            GatewayPagamento.Checkout checkout = gateway.criarCheckoutAvulso(new GatewayPagamento.NovoCheckout(
-                    i.referenciaCobranca(), "Arena Match PRO - 30 dias", i.valor(), "BRL", true, i.expiraEm(), retorno,
-                    properties.getNotificationUrlEfetiva()));
-            transactionTemplate.executeWithoutResult(s -> {
-                cobrancaRepository.findById(i.cobrancaId()).ifPresent(c -> {
-                    c.setCheckoutExterno(checkout.id());
-                    c.setCheckoutUrl(checkout.url());
-                    c.setCheckoutExpiraEm(i.expiraEm());
-                    cobrancaRepository.save(c);
-                });
-                assinaturaRepository.findById(i.assinaturaId()).ifPresent(a -> {
-                    a.setCheckoutUrl(checkout.url());
-                    assinaturaRepository.save(a);
-                });
-            });
-            return new CheckoutDTO(checkout.url(), i.referencia());
+            // Pix na nossa tela (ARENA-123): o código fica na cobrança e o cliente vai para a página do Pix.
+            String paginaPix = gerarPix(i.cobrancaId(), i.referenciaCobranca(), i.valor(), i.expiraEm(), emailPagador);
+            transactionTemplate.executeWithoutResult(s -> assinaturaRepository.findById(i.assinaturaId()).ifPresent(a -> {
+                a.setCheckoutUrl(paginaPix);
+                assinaturaRepository.save(a);
+            }));
+            return new CheckoutDTO(paginaPix, i.referencia());
         } catch (GatewayPagamento.RecusouException e) {
             // Só o domínio do e-mail (nunca o endereço), para entender recusas por e-mail de conta.
             String dominio = emailPagador != null && emailPagador.contains("@")
@@ -280,7 +272,7 @@ public class ContratacaoAssinaturaService {
                     i.assinaturaId(), dominio, e.getMessage());
             transactionTemplate.executeWithoutResult(s -> assinaturaRepository.findById(i.assinaturaId()).ifPresent(a -> {
                 usuarioRepository.travarPorId(a.getUsuarioId());
-                processamento.expirar(a, OrigemHistorico.USUARIO);
+                processamento.expirarRecusado(a, OrigemHistorico.USUARIO);
                 historicoService.registrar(a.getUsuarioId(), AcaoHistoricoAssinatura.CONTRATACAO_FALHOU, OrigemHistorico.USUARIO,
                         h -> {
                             h.setAssinaturaId(a.getId());
@@ -305,6 +297,33 @@ public class ContratacaoAssinaturaService {
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
                     "O Mercado Pago não respondeu. Tente novamente em instantes.");
         }
+    }
+
+    /**
+     * Cria o Pix no gateway (fora de transação) e guarda o código na cobrança (ARENA-123). Devolve a página do Pix,
+     * relativa ao próprio site. A chave de idempotência inclui a validade: um Pix novo para a mesma cobrança (depois
+     * de vencer o anterior) não devolve o pagamento antigo.
+     */
+    private String gerarPix(Long cobrancaId, String referenciaCobranca, java.math.BigDecimal valor, LocalDateTime expiraEm,
+                            String emailPagador) {
+        GatewayPagamento.PixGerado pix = gateway.criarPix(new GatewayPagamento.NovoPix(referenciaCobranca,
+                "Arena Match PRO - 30 dias", emailPagador, valor, expiraEm, properties.getNotificationUrlEfetiva(),
+                "PIX:" + referenciaCobranca + ":" + expiraEm.atZone(clock.getZone()).toEpochSecond()));
+        String paginaPix = paginaPix(referenciaCobranca);
+        transactionTemplate.executeWithoutResult(s -> cobrancaRepository.findById(cobrancaId).ifPresent(c -> {
+            c.setCheckoutExterno(pix.pagamentoId());
+            c.setCheckoutUrl(paginaPix);
+            c.setCheckoutExpiraEm(expiraEm);
+            c.setPixCopiaCola(pix.copiaECola());
+            c.setPixQrBase64(pix.qrCodeBase64());
+            cobrancaRepository.save(c);
+        }));
+        return paginaPix;
+    }
+
+    /** Página do Pix (ARENA-123), pela referência da cobrança. */
+    private static String paginaPix(String referenciaCobranca) {
+        return "pagamento-pix.xhtml?ref=" + referenciaCobranca;
     }
 
     /** Página que acompanha a confirmação do pagamento, relativa ao próprio site. */
@@ -373,6 +392,55 @@ public class ContratacaoAssinaturaService {
         return dto;
     }
 
+    /**
+     * GET /pix/{referencia} (ARENA-123): o Pix de uma cobrança do usuário do JWT e a situação do pagamento. Enquanto
+     * a cobrança está aberta, sincroniza com o gateway (no máximo a cada 5 s). Serve à contratação e ao próximo período.
+     */
+    public PixDTO pix(String referenciaCobranca) {
+        Usuario usuario = usuarioAutenticado.exigirUsuario();
+        UUID ref;
+        try {
+            ref = UUID.fromString(referenciaCobranca);
+        } catch (IllegalArgumentException | NullPointerException e) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Pagamento não encontrado.");
+        }
+        Cobranca c = cobrancaRepository.findByReferencia(ref)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Pagamento não encontrado."));
+        Assinatura a = assinaturaRepository.findById(c.getAssinaturaId())
+                .filter(x -> x.getUsuarioId().equals(usuario.getId()))
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Pagamento não encontrado."));
+        if (c.getEstado() == EstadoCobranca.ABERTA && podeSincronizar(a)) {
+            try {
+                processamento.sincronizarAssinatura(a.getId(), OrigemHistorico.RECONCILIACAO);
+            } catch (GatewayPagamento.IndisponivelException | GatewayPagamento.RecusouException e) {
+                LOG.info("Sincronizacao do Pix falhou para a assinatura {}: {}", a.getId(), e.getMessage());
+            }
+            c = cobrancaRepository.findById(c.getId()).orElseThrow();
+            a = assinaturaRepository.findById(a.getId()).orElseThrow();
+        }
+        Usuario atual = usuarioRepository.findById(usuario.getId()).orElseThrow();
+        PixDTO dto = new PixDTO();
+        dto.setReferencia(c.getReferencia().toString());
+        dto.setValor(c.getValor());
+        dto.setExpiraEm(c.getCheckoutExpiraEm());
+        dto.setCopiaECola(c.getPixCopiaCola());
+        dto.setQrCodeBase64(c.getPixQrBase64());
+        dto.setSimulador(properties.isGatewaySimulado());
+        dto.setAcessoAte(atual.getDataExpiracao());
+        dto.setPlanoAssinatura(atual.getPlanoAssinatura());
+        dto.setStatusPagamento(atual.getStatusPagamento());
+        boolean vencido = c.getCheckoutExpiraEm() != null && !c.getCheckoutExpiraEm().isAfter(agora());
+        if (c.getEstado() == EstadoCobranca.QUITADA) {
+            dto.setSituacao(SituacaoCheckoutDTO.CONFIRMADO);
+        } else if (c.getEstado() != EstadoCobranca.ABERTA || a.getEstado() == EstadoAssinatura.EXPIRADA
+                || a.getEstado() == EstadoAssinatura.ENCERRADA || vencido || c.getPixCopiaCola() == null) {
+            dto.setSituacao(SituacaoCheckoutDTO.EXPIRADO);
+        } else {
+            dto.setSituacao(SituacaoCheckoutDTO.AGUARDANDO);
+        }
+        return dto;
+    }
+
     private boolean podeSincronizar(Assinatura a) {
         return a.getSincronizadaEm() == null || a.getSincronizadaEm().plusSeconds(SEGUNDOS_ENTRE_SINCRONIZACOES).isBefore(agora());
     }
@@ -413,16 +481,9 @@ public class ContratacaoAssinaturaService {
             return alvo.existente();
         }
         try {
-            GatewayPagamento.Checkout checkout = gateway.criarCheckoutAvulso(new GatewayPagamento.NovoCheckout(
-                    alvo.referenciaCobranca(), "Arena Match PRO - 30 dias", alvo.valor(), "BRL", true, alvo.expiraEm(),
-                    properties.getRetornoUrlEfetiva() + "?ref=" + alvo.referencia(), properties.getNotificationUrlEfetiva()));
-            transactionTemplate.executeWithoutResult(s -> cobrancaRepository.findById(alvo.cobrancaId()).ifPresent(c -> {
-                c.setCheckoutExterno(checkout.id());
-                c.setCheckoutUrl(checkout.url());
-                c.setCheckoutExpiraEm(alvo.expiraEm());
-                cobrancaRepository.save(c);
-            }));
-            return new CheckoutDTO(checkout.url(), alvo.referencia());
+            String paginaPix = gerarPix(alvo.cobrancaId(), alvo.referenciaCobranca(), alvo.valor(), alvo.expiraEm(),
+                    usuario.getEmail());
+            return new CheckoutDTO(paginaPix, alvo.referencia());
         } catch (GatewayPagamento.RecusouException | GatewayPagamento.IndisponivelException e) {
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
                     "Não foi possível gerar o pagamento agora. Tente novamente em instantes.");

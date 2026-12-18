@@ -71,6 +71,22 @@ public interface GatewayPagamento {
         }
     }
 
+    record NovoPix(String referencia, String descricao, String emailPagador, BigDecimal valor, LocalDateTime expiraEm,
+                   String urlNotificacao, String chaveIdempotencia) {
+        @Override
+        public String toString() {
+            return "NovoPix[referencia=" + referencia + ", valor=" + valor + ", expiraEm=" + expiraEm + "]";
+        }
+    }
+
+    /** Pix criado: id do pagamento, código copia e cola e imagem PNG do QR Code em base64 (pode faltar no simulado). */
+    record PixGerado(String pagamentoId, String copiaECola, String qrCodeBase64, LocalDateTime expiraEm) {
+        @Override
+        public String toString() {
+            return "PixGerado[pagamentoId=" + pagamentoId + ", expiraEm=" + expiraEm + "]";
+        }
+    }
+
     record NovoCheckout(String referencia, String descricao, BigDecimal valor, String moeda, boolean somentePix,
                         LocalDateTime expiraEm, String urlRetorno, String urlNotificacao) {
     }
@@ -94,6 +110,12 @@ public interface GatewayPagamento {
     List<PagamentoExterno> buscarPagamentosAlterados(LocalDateTime desde);
 
     Checkout criarCheckoutAvulso(NovoCheckout novo);
+
+    /**
+     * Pix na nossa tela (ARENA-123): cria o pagamento Pix direto no gateway, que devolve o código copia e cola e
+     * o QR Code. A referência é a da cobrança; a chave de idempotência muda a cada novo Pix da mesma cobrança.
+     */
+    PixGerado criarPix(NovoPix novo);
 
     Devolucao devolver(String pagamentoId, BigDecimal valor, String chaveIdempotencia);
 

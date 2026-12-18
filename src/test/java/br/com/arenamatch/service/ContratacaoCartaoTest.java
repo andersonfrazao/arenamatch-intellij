@@ -194,7 +194,7 @@ class ContratacaoCartaoTest {
         assertEquals(400, e.getStatusCode().value());
         assertEquals(ContratacaoAssinaturaService.MENSAGEM_CARTAO_RECUSADO, e.getReason());
         assertTrue(e.getReason().contains("Mercado Livre") && e.getReason().contains("Pix"));
-        verify(processamento).expirar(any(Assinatura.class), eq(OrigemHistorico.USUARIO));
+        verify(processamento).expirarRecusado(any(Assinatura.class), eq(OrigemHistorico.USUARIO));
         verify(processamento, never()).sincronizarAssinatura(any(), any());
     }
 
@@ -212,8 +212,9 @@ class ContratacaoCartaoTest {
 
         assertEquals(enviada.getCheckoutUrl(), checkout.getUrl());
         verify(gateway, never()).criarContratoRecorrente(any());
-        verify(gateway, never()).criarCheckoutAvulso(any());
+        verify(gateway, never()).criarPix(any());
         verify(processamento, never()).expirar(any(), any());
+        verify(processamento, never()).expirarRecusado(any(), any());
     }
 
     @Test

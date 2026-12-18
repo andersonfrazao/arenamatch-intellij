@@ -8,6 +8,7 @@ import br.com.arenamatch.dto.NotaFiscalResumoDTO;
 import br.com.arenamatch.dto.OfertasDTO;
 import br.com.arenamatch.dto.PreviaCancelamentoDTO;
 import br.com.arenamatch.dto.ProtocoloDTO;
+import br.com.arenamatch.dto.PixDTO;
 import br.com.arenamatch.dto.SituacaoCheckoutDTO;
 import br.com.arenamatch.dto.SolicitacaoCancelamentoDTO;
 import br.com.arenamatch.enums.TipoDocumentoNotaFiscal;
@@ -80,6 +81,12 @@ public class AssinaturaController {
     @GetMapping("/checkout/{referencia}/situacao")
     public ResponseEntity<SituacaoCheckoutDTO> situacao(@PathVariable String referencia) {
         return ResponseEntity.ok(contratacaoService.situacao(referencia));
+    }
+
+    /** Pix na nossa tela (ARENA-123): código, QR Code e situação do Pix de uma cobrança do usuário. */
+    @GetMapping("/pix/{referencia}")
+    public ResponseEntity<PixDTO> pix(@PathVariable String referencia) {
+        return ResponseEntity.ok(contratacaoService.pix(referencia));
     }
 
     @PostMapping("/minha/proximo-periodo")
