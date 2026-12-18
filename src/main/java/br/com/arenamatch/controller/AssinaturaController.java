@@ -6,9 +6,13 @@ import br.com.arenamatch.dto.ContratacaoDTO;
 import br.com.arenamatch.dto.MinhaAssinaturaDTO;
 import br.com.arenamatch.dto.NotaFiscalResumoDTO;
 import br.com.arenamatch.dto.OfertasDTO;
+import br.com.arenamatch.dto.PreviaCancelamentoDTO;
+import br.com.arenamatch.dto.ProtocoloDTO;
 import br.com.arenamatch.dto.SituacaoCheckoutDTO;
+import br.com.arenamatch.dto.SolicitacaoCancelamentoDTO;
 import br.com.arenamatch.enums.TipoDocumentoNotaFiscal;
 import br.com.arenamatch.service.AssinaturaConsultaService;
+import br.com.arenamatch.service.CancelamentoAssinaturaService;
 import br.com.arenamatch.service.ContratacaoAssinaturaService;
 import java.util.List;
 import org.springframework.http.HttpStatus;
@@ -28,10 +32,13 @@ public class AssinaturaController {
 
     private final AssinaturaConsultaService consultaService;
     private final ContratacaoAssinaturaService contratacaoService;
+    private final CancelamentoAssinaturaService cancelamentoService;
 
-    public AssinaturaController(AssinaturaConsultaService consultaService, ContratacaoAssinaturaService contratacaoService) {
+    public AssinaturaController(AssinaturaConsultaService consultaService, ContratacaoAssinaturaService contratacaoService,
+                                CancelamentoAssinaturaService cancelamentoService) {
         this.consultaService = consultaService;
         this.contratacaoService = contratacaoService;
+        this.cancelamentoService = cancelamentoService;
     }
 
     /** Pública (liberada no SecurityConfig): preços e se a venda está disponível. */
@@ -78,5 +85,26 @@ public class AssinaturaController {
     @PostMapping("/minha/proximo-periodo")
     public ResponseEntity<CheckoutDTO> pagarProximoPeriodo() {
         return ResponseEntity.ok(contratacaoService.pagarProximoPeriodo());
+    }
+
+    @GetMapping("/minha/cancelamento/previa")
+    public ResponseEntity<PreviaCancelamentoDTO> previaCancelamento() {
+        return ResponseEntity.ok(cancelamentoService.previa());
+    }
+
+    @PostMapping("/minha/cancelamento")
+    public ResponseEntity<ProtocoloDTO> cancelar(@RequestBody(required = false) SolicitacaoCancelamentoDTO dto) {
+        return ResponseEntity.ok(cancelamentoService.cancelar(dto != null ? dto.getMotivo() : null));
+    }
+
+    @PostMapping("/minha/arrependimento")
+    public ResponseEntity<ProtocoloDTO> arrepender(@RequestBody(required = false) SolicitacaoCancelamentoDTO dto) {
+        return ResponseEntity.ok(cancelamentoService.arrepender(dto != null ? dto.getMotivo() : null));
+    }
+
+    /** Reativação no Pix. No cartão, a reativação é uma nova contratação (POST /api/assinaturas). */
+    @PostMapping("/minha/reativacao")
+    public ResponseEntity<ProtocoloDTO> reativar() {
+        return ResponseEntity.ok(cancelamentoService.reativarPix());
     }
 }

@@ -66,6 +66,9 @@
                                 <ui:fragment rendered="#{a.toleranciaAte ne null}">
                                     <div><dt>Regularizar até</dt><dd>#{minhaAssinaturaBean.fim(a.toleranciaAte)}</dd></div>
                                 </ui:fragment>
+                                <ui:fragment rendered="#{not empty a.protocoloCancelamento}">
+                                    <div><dt>Protocolo do cancelamento</dt><dd>#{a.protocoloCancelamento}</dd></div>
+                                </ui:fragment>
                             </dl>
                         </ui:fragment>
 
@@ -74,6 +77,14 @@
                                 <i class="fas fa-credit-card" aria-hidden="true"></i>
                                 <span>O cartão não foi aprovado. Atualize o cartão na sua conta do Mercado Pago, em
                                     <strong>Assinaturas</strong>; o Mercado Pago tenta a cobrança de novo nos próximos dias.</span>
+                            </div>
+                        </ui:fragment>
+
+                        <ui:fragment rendered="#{not empty a.protocoloArrependimento}">
+                            <div class="am-alert #{a.devolucaoEmProcessamento ? 'am-alert--warning' : 'am-alert--success'}" role="status">
+                                <i class="fas fa-rotate-left" aria-hidden="true"></i>
+                                <span>Desistência #{a.protocoloArrependimento}:
+                                    #{a.devolucaoEmProcessamento ? 'a devolução foi pedida ao Mercado Pago e está em andamento.' : 'a devolução foi concluída.'}</span>
                             </div>
                         </ui:fragment>
 
@@ -86,14 +97,27 @@
                                 <p:commandButton value="Pagar próximo período (Pix)" icon="fas fa-qrcode" action="#{minhaAssinaturaBean.pagarProximoPeriodo}"
                                                  process="@this" update="msgs" styleClass="ui-button-success"/>
                             </ui:fragment>
+                            <ui:fragment rendered="#{a.podeReativar and a.modalidade eq 'PIX_MENSAL'}">
+                                <p:commandButton value="Reativar assinatura" icon="fas fa-rotate-right" action="#{minhaAssinaturaBean.reativar}"
+                                                 process="@this" update="conteudo msgs" styleClass="ui-button-success"/>
+                            </ui:fragment>
+                            <ui:fragment rendered="#{a.podeCancelar}">
+                                <p:commandButton value="Cancelar assinatura" icon="fas fa-ban" action="#{minhaAssinaturaBean.abrirCancelamento}"
+                                                 process="@this" update=":formCancelar msgs" styleClass="ui-button-danger ui-button-outlined"/>
+                            </ui:fragment>
+                            <ui:fragment rendered="#{a.podeArrepender and not a.podeCancelar}">
+                                <p:commandButton value="Desistir e receber o valor de volta" icon="fas fa-rotate-left" type="button"
+                                                 onclick="PF('dlgArrepender').show();" styleClass="ui-button-danger ui-button-outlined"/>
+                            </ui:fragment>
+                        </div>
                     </section>
 
-                    <!-- ================= ASSINAR ================= -->
-                    <ui:fragment rendered="#{a.podeAssinar}">
+                    <!-- ================= ASSINAR / REATIVAR NO CARTÃO ================= -->
+                    <ui:fragment rendered="#{a.podeAssinar or (a.podeReativar and a.modalidade eq 'CARTAO_RECORRENTE')}">
                         <section class="am-card am-card--accent assinatura-oferta" aria-labelledby="assinaturaOfertaTitulo">
                             <h2 id="assinaturaOfertaTitulo" class="assinatura-titulo">
                                 <i class="fas fa-star" aria-hidden="true"></i>
-                                Assinar o PRO
+                                #{a.podeReativar ? 'Reativar o PRO no cartão' : 'Assinar o PRO'}
                             </h2>
                             <p class="assinatura-preco"><strong>R$ #{minhaAssinaturaBean.moeda(a.valorMensal)}</strong> por mês</p>
                             <ul class="assinatura-beneficios">
@@ -113,6 +137,10 @@
                                             <p:ajax process="@this" update="painelContratacao"/>
                                         </p:selectOneRadio>
                                     </div>
+                                </ui:fragment>
+                                <ui:fragment rendered="#{a.podeReativar}">
+                                    <p class="assinatura-ajuda">A nova autorização começa em #{minhaAssinaturaBean.fim(a.pagoAte)}, quando
+                                        termina o período já pago. Não há cobrança antes disso.</p>
                                 </ui:fragment>
 
                                 <ui:fragment rendered="#{not a.cpfCadastrado}">
@@ -144,6 +172,10 @@
                                 <div class="am-actions am-actions--end">
                                     <p:commandButton value="Continuar para o pagamento" icon="fas fa-lock" rendered="#{not a.podeReativar}"
                                                      action="#{minhaAssinaturaBean.assinar}"
+                                                     process="painelContratacao" update="painelContratacao msgs"
+                                                     styleClass="ui-button-success font-bold"/>
+                                    <p:commandButton value="Reativar no Mercado Pago" icon="fas fa-lock" rendered="#{a.podeReativar}"
+                                                     action="#{minhaAssinaturaBean.reativar}"
                                                      process="painelContratacao" update="painelContratacao msgs"
                                                      styleClass="ui-button-success font-bold"/>
                                 </div>
@@ -227,5 +259,67 @@
                 </ui:fragment>
             </h:panelGroup>
         </h:form>
+
+        <!-- Diálogo: cancelar (a prévia vem da API antes de confirmar) -->
+        <p:dialog header="Cancelar assinatura" widgetVar="dlgCancelar" modal="true" responsive="true" fitViewport="true"
+                  width="520" resizable="false" draggable="false" closeOnEscape="true" styleClass="assinatura-dialogo">
+            <h:form id="formCancelar">
+                <h:panelGroup rendered="#{minhaAssinaturaBean.previa ne null}" layout="block" styleClass="am-stack">
+                    <ui:param name="pv" value="#{minhaAssinaturaBean.previa}"/>
+                    <ui:fragment rendered="#{not pv.encerraAgora}">
+                        <p class="m-0">Sem novas cobranças. Você continua com o PRO até
+                            <strong>#{minhaAssinaturaBean.fim(pv.acessoAte)}</strong> e depois a conta volta ao plano Básico,
+                            sem perder nenhum dado.</p>
+                    </ui:fragment>
+                    <ui:fragment rendered="#{pv.encerraAgora}">
+                        <p class="m-0">O pagamento está em atraso. Ao cancelar, o PRO termina agora e a conta volta ao
+                            plano Básico, sem perder nenhum dado. Nada mais será cobrado.</p>
+                    </ui:fragment>
+                    <ui:fragment rendered="#{pv.podeArrepender}">
+                        <div class="am-alert am-alert--warning" role="note">
+                            <i class="fas fa-rotate-left" aria-hidden="true"></i>
+                            <span>Você ainda está no prazo de desistência (até #{minhaAssinaturaBean.dataHora(pv.prazoArrependimento)}).
+                                Se preferir, desista agora: o PRO termina hoje e devolvemos R$ #{minhaAssinaturaBean.moeda(pv.valorDevolver)}.</span>
+                        </div>
+                    </ui:fragment>
+                    <div class="am-field">
+                        <p:outputLabel for="motivo" value="Quer contar o motivo? (opcional)" styleClass="am-field-label"/>
+                        <p:inputTextarea id="motivo" value="#{minhaAssinaturaBean.motivoCancelamento}" rows="2" maxlength="500" autoResize="false"/>
+                    </div>
+                    <div class="am-actions am-actions--end">
+                        <p:commandButton value="Voltar" type="button" onclick="PF('dlgCancelar').hide();"
+                                         styleClass="ui-button-secondary ui-button-outlined"/>
+                        <ui:fragment rendered="#{pv.podeArrepender}">
+                            <p:commandButton value="Desistir e receber de volta" icon="fas fa-rotate-left"
+                                             action="#{minhaAssinaturaBean.confirmarArrependimento}"
+                                             process="@this motivo" update=":formAssinatura:conteudo :formAssinatura:msgs"
+                                             styleClass="ui-button-danger ui-button-outlined"/>
+                        </ui:fragment>
+                        <p:commandButton value="Confirmar cancelamento" icon="fas fa-ban" action="#{minhaAssinaturaBean.confirmarCancelamento}"
+                                         process="@this motivo" update=":formAssinatura:conteudo :formAssinatura:msgs"
+                                         styleClass="ui-button-danger"/>
+                    </div>
+                </h:panelGroup>
+            </h:form>
+        </p:dialog>
+
+        <!-- Diálogo: desistir depois de já ter cancelado (cancelamento agendado, ainda no prazo) -->
+        <p:dialog header="Desistir da assinatura" widgetVar="dlgArrepender" modal="true" responsive="true" fitViewport="true"
+                  width="480" resizable="false" draggable="false" closeOnEscape="true" styleClass="assinatura-dialogo">
+            <h:form id="formArrepender">
+                <div class="am-stack">
+                    <p class="m-0">O PRO termina agora e devolvemos
+                        <strong>R$ #{minhaAssinaturaBean.moeda(minhaAssinaturaBean.assinatura.valorArrependimento)}</strong>
+                        no mesmo meio de pagamento. O direito de desistência vale uma vez a cada 12 meses.</p>
+                    <div class="am-actions am-actions--end">
+                        <p:commandButton value="Voltar" type="button" onclick="PF('dlgArrepender').hide();"
+                                         styleClass="ui-button-secondary ui-button-outlined"/>
+                        <p:commandButton value="Confirmar desistência" icon="fas fa-rotate-left" action="#{minhaAssinaturaBean.confirmarArrependimento}"
+                                         process="@this" update=":formAssinatura:conteudo :formAssinatura:msgs"
+                                         styleClass="ui-button-danger"/>
+                    </div>
+                </div>
+            </h:form>
+        </p:dialog>
     </ui:define>
 </ui:composition>

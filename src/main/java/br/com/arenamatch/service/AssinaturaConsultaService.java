@@ -59,6 +59,7 @@ public class AssinaturaConsultaService {
     private final ConcessaoAcessoRepository concessaoRepository;
     private final PlanoOfertaRepository ofertaRepository;
     private final UsuarioAutenticadoService usuarioAutenticado;
+    private final CancelamentoAssinaturaService cancelamentoService;
     private final NotaFiscalService notaFiscalService;
     private final CpfValidator cpfValidator;
     private final PagamentoProperties properties;
@@ -69,7 +70,7 @@ public class AssinaturaConsultaService {
                                      PedidoCancelamentoRepository pedidoRepository,
                                      ConcessaoAcessoRepository concessaoRepository, PlanoOfertaRepository ofertaRepository,
                                      UsuarioAutenticadoService usuarioAutenticado,
-                                     NotaFiscalService notaFiscalService,
+                                     CancelamentoAssinaturaService cancelamentoService, NotaFiscalService notaFiscalService,
                                      CpfValidator cpfValidator, PagamentoProperties properties, Clock clock) {
         this.assinaturaRepository = assinaturaRepository;
         this.cobrancaRepository = cobrancaRepository;
@@ -79,6 +80,7 @@ public class AssinaturaConsultaService {
         this.concessaoRepository = concessaoRepository;
         this.ofertaRepository = ofertaRepository;
         this.usuarioAutenticado = usuarioAutenticado;
+        this.cancelamentoService = cancelamentoService;
         this.notaFiscalService = notaFiscalService;
         this.cpfValidator = cpfValidator;
         this.properties = properties;
@@ -132,6 +134,12 @@ public class AssinaturaConsultaService {
             if (a.getEstado() == EstadoAssinatura.EM_ATRASO) {
                 concessaoRepository.findByUsuarioIdAndOrigemAndRevogadaEmIsNullAndFimEmAfter(u.getId(), OrigemConcessao.TOLERANCIA, agora)
                         .stream().map(ConcessaoAcesso::getFimEm).max(Comparator.naturalOrder()).ifPresent(dto::setToleranciaAte);
+            }
+            CancelamentoAssinaturaService.Arrependimento arr = cancelamentoService.avaliarArrependimento(a);
+            dto.setPodeArrepender(arr.elegivel());
+            if (arr.elegivel()) {
+                dto.setPrazoArrependimento(arr.prazo());
+                dto.setValorArrependimento(arr.pagamento().getValor().subtract(ajusteRepository.somarDevolucoes(arr.pagamento().getId())));
             }
             dto.setPodeCancelar(a.getEstado() == EstadoAssinatura.ATIVA || a.getEstado() == EstadoAssinatura.EM_ATRASO);
             dto.setPodeReativar(a.getEstado() == EstadoAssinatura.CANCELAMENTO_AGENDADO);

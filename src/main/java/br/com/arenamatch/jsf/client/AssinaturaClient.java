@@ -7,8 +7,11 @@ import br.com.arenamatch.dto.ContratacaoDTO;
 import br.com.arenamatch.dto.MinhaAssinaturaDTO;
 import br.com.arenamatch.dto.NotaFiscalResumoDTO;
 import br.com.arenamatch.dto.OfertasDTO;
+import br.com.arenamatch.dto.PreviaCancelamentoDTO;
+import br.com.arenamatch.dto.ProtocoloDTO;
 import br.com.arenamatch.dto.SimulacaoPagamentoDTO;
 import br.com.arenamatch.dto.SituacaoCheckoutDTO;
+import br.com.arenamatch.dto.SolicitacaoCancelamentoDTO;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -62,6 +65,26 @@ public class AssinaturaClient {
 
     public CheckoutDTO pagarProximoPeriodo() {
         return restClient.post().uri("/api/assinaturas/minha/proximo-periodo").retrieve().body(CheckoutDTO.class);
+    }
+
+    public PreviaCancelamentoDTO previaCancelamento() {
+        return restClient.get().uri("/api/assinaturas/minha/cancelamento/previa").retrieve().body(PreviaCancelamentoDTO.class);
+    }
+
+    public ProtocoloDTO cancelar(String motivo) {
+        SolicitacaoCancelamentoDTO dto = new SolicitacaoCancelamentoDTO();
+        dto.setMotivo(motivo);
+        return restClient.post().uri("/api/assinaturas/minha/cancelamento").body(dto).retrieve().body(ProtocoloDTO.class);
+    }
+
+    public ProtocoloDTO arrepender(String motivo) {
+        SolicitacaoCancelamentoDTO dto = new SolicitacaoCancelamentoDTO();
+        dto.setMotivo(motivo);
+        return restClient.post().uri("/api/assinaturas/minha/arrependimento").body(dto).retrieve().body(ProtocoloDTO.class);
+    }
+
+    public ProtocoloDTO reativarPix() {
+        return restClient.post().uri("/api/assinaturas/minha/reativacao").retrieve().body(ProtocoloDTO.class);
     }
 
     /** Modalidade do checkout simulado (CARTAO_RECORRENTE ou PIX_MENSAL). */
