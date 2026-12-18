@@ -68,7 +68,36 @@ public class SessaoBean implements Serializable {
     private boolean isPagamentoPendente() {
         return usuarioLogado != null && usuarioLogado.getPlanoAssinatura() != null
                 && usuarioLogado.getPlanoAssinatura().incluiPro()
-                && usuarioLogado.getStatusPagamento() != StatusPagamento.PAGO;
+                && !isPagoVigente();
+    }
+
+    /**
+     * PRO/PREMIUM pago e dentro do prazo. ATRASADO é a tolerância depois de uma falha de pagamento: o acesso continua
+     * até a data de expiração (ARENA-113). Espelha AssinaturaService, só para apresentação.
+     */
+    private boolean isPagoVigente() {
+        return usuarioLogado != null && usuarioLogado.getPlanoAssinatura() != null
+                && usuarioLogado.getPlanoAssinatura().incluiPro()
+                && (usuarioLogado.getStatusPagamento() == StatusPagamento.PAGO
+                    || usuarioLogado.getStatusPagamento() == StatusPagamento.ATRASADO)
+                && usuarioLogado.getDataExpiracao() != null
+                && LocalDateTime.now().isBefore(usuarioLogado.getDataExpiracao());
+    }
+
+    /** Pagamento em tolerância: o PRO continua, mas a tela avisa para regularizar. */
+    public boolean isPagamentoEmTolerancia() {
+        return isPagoVigente() && usuarioLogado.getStatusPagamento() == StatusPagamento.ATRASADO;
+    }
+
+    /** Atualiza o plano da sessão depois de uma confirmação de pagamento ou cancelamento (dados vindos da API). */
+    public void atualizarPlano(PlanoAssinatura plano, StatusPagamento status, LocalDateTime dataExpiracao) {
+        if (usuarioLogado == null) {
+            return;
+        }
+        usuarioLogado.setPlanoAssinatura(plano);
+        usuarioLogado.setStatusPagamento(status);
+        usuarioLogado.setDataExpiracao(dataExpiracao);
+        usuarioLogado.setExpirado(plano == PlanoAssinatura.BASICO);
     }
 
     public String getPlanoAssinaturaLabel() {
@@ -87,9 +116,7 @@ public class SessaoBean implements Serializable {
     }
 
     public boolean isPlanoPagoAtivo() {
-        return usuarioLogado != null && usuarioLogado.getPlanoAssinatura() != null
-                && usuarioLogado.getPlanoAssinatura().incluiPro()
-                && usuarioLogado.getStatusPagamento() == StatusPagamento.PAGO;
+        return isPagoVigente();
     }
 
     public String getResumoPlano() {
@@ -100,7 +127,10 @@ public class SessaoBean implements Serializable {
         }
 
         PlanoAssinatura plano = usuarioLogado.getPlanoAssinatura();
-        if (plano != null && plano.incluiPro() && usuarioLogado.getStatusPagamento() == StatusPagamento.PAGO) {
+        if (isPagamentoEmTolerancia()) {
+            return "Pagamento pendente";
+        }
+        if (isPagoVigente()) {
             return plano == PlanoAssinatura.PREMIUM ? "Recursos PREMIUM ativos" : "Recursos PRO ativos";
         }
 
@@ -136,8 +166,7 @@ public class SessaoBean implements Serializable {
             return "basico";
         }
 
-        if (usuarioLogado.getPlanoAssinatura().incluiPro()
-                && usuarioLogado.getStatusPagamento() == StatusPagamento.PAGO) {
+        if (isPagoVigente()) {
             return "pro";
         }
 
@@ -168,7 +197,7 @@ public class SessaoBean implements Serializable {
     public boolean isPremiumAtivo() {
         return usuarioLogado != null
                 && usuarioLogado.getPlanoAssinatura() == PlanoAssinatura.PREMIUM
-                && usuarioLogado.getStatusPagamento() == StatusPagamento.PAGO;
+                && isPagoVigente();
     }
 
     public boolean isAcessoCompleto() {
@@ -179,8 +208,7 @@ public class SessaoBean implements Serializable {
         }
 
         // ARENA-121: o perfil ADMIN não dá acesso PRO (a conta ADMIN nem usa as telas de time).
-        boolean proValido = usuarioLogado.getPlanoAssinatura() != null && usuarioLogado.getPlanoAssinatura().incluiPro()
-                && usuarioLogado.getStatusPagamento() == StatusPagamento.PAGO;
+        boolean proValido = isPagoVigente();
         boolean trialValido = usuarioLogado.getPlanoAssinatura() == PlanoAssinatura.TRIAL
                 && usuarioLogado.getStatusPagamento() == StatusPagamento.TRIAL
                 && usuarioLogado.getDataExpiracao() != null

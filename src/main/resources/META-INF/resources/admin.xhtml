@@ -117,24 +117,21 @@
                                                     <f:selectItems value="#{adminBean.statusUsuarioOptions}" var="op" itemLabel="#{op}" itemValue="#{op}"/>
                                                 </p:selectOneMenu>
                                             </div>
+                                            <!-- ARENA-112: plano, pagamento e validade vêm dos períodos de acesso e não mudam por aqui.
+                                                 Para dar mais dias de teste, use "Estender teste" em Assinaturas. -->
                                             <div class="am-field">
-                                                <p:outputLabel for="planoAssinatura" value="Plano" styleClass="am-field-label"/>
-                                                <p:selectOneMenu id="planoAssinatura" value="#{adminBean.usuarioSelecionado.planoAssinatura}">
-                                                    <f:selectItems value="#{adminBean.planoAssinaturaOptions}" var="op" itemLabel="#{op}" itemValue="#{op}"/>
-                                                </p:selectOneMenu>
+                                                <span class="am-field-label" id="admPlanoRotulo">Plano</span>
+                                                <span class="adm-campo-fixo" aria-labelledby="admPlanoRotulo">#{adminBean.usuarioSelecionado.planoAssinatura}</span>
                                             </div>
                                             <div class="am-field">
-                                                <p:outputLabel for="statusPagamento" value="Status do pagamento" styleClass="am-field-label"/>
-                                                <p:selectOneMenu id="statusPagamento" value="#{adminBean.usuarioSelecionado.statusPagamento}">
-                                                    <f:selectItems value="#{adminBean.statusPagamentoOptions}" var="op" itemLabel="#{op}" itemValue="#{op}"/>
-                                                </p:selectOneMenu>
+                                                <span class="am-field-label" id="admPagamentoRotulo">Status do pagamento</span>
+                                                <span class="adm-campo-fixo" aria-labelledby="admPagamentoRotulo">#{adminBean.usuarioSelecionado.statusPagamento}</span>
+                                            </div>
+                                            <div class="am-field">
+                                                <span class="am-field-label" id="admExpiracaoRotulo">Acesso até</span>
+                                                <span class="adm-campo-fixo" aria-labelledby="admExpiracaoRotulo">#{empty adminBean.usuarioSelecionado.dataExpiracao ? '—' : adminBean.usuarioSelecionado.dataExpiracao}</span>
                                             </div>
                                             <div class="am-field am-field--full">
-                                                <p:outputLabel for="dataExpiracao" value="Data de expiração" styleClass="am-field-label"/>
-                                                <p:inputText id="dataExpiracao" value="#{adminBean.usuarioSelecionado.dataExpiracao}"
-                                                             placeholder="dd/MM/aaaa HH:mm" pt:autocomplete="off"
-                                                             pt:aria-describedby="admExpiracaoAjuda"/>
-                                                <span id="admExpiracaoAjuda" class="am-field-hint">Formato: dd/MM/aaaa HH:mm (ex.: 31/12/2026 23:59).</span>
                                             </div>
                                         </div>
 

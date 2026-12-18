@@ -66,7 +66,30 @@ class AdminUsuarioServiceTest {
 
         assertEquals(Perfil.REPRESENTANTE, salvo.getPerfil());
         assertEquals(StatusUsuario.INATIVO, time.getStatusUsuario());
-        assertEquals(PlanoAssinatura.BASICO, time.getPlanoAssinatura());
+        assertEquals(PlanoAssinatura.TRIAL, time.getPlanoAssinatura());
+    }
+
+    @Test
+    void recusaAlterarPlanoPelaTelaAdministrativa() {
+        AdminUsuarioEdicaoDTO dto = edicao(Perfil.REPRESENTANTE);
+        dto.setPlanoAssinatura(PlanoAssinatura.PRO);
+        dto.setStatusPagamento(StatusPagamento.PAGO);
+
+        ResponseStatusException erro = assertThrows(ResponseStatusException.class, () -> service.atualizarUsuario(dto));
+
+        assertEquals(400, erro.getStatusCode().value());
+        assertEquals(PlanoAssinatura.TRIAL, time.getPlanoAssinatura());
+        verify(usuarioRepository, never()).save(any(Usuario.class));
+    }
+
+    @Test
+    void recusaAlterarDataDeExpiracao() {
+        AdminUsuarioEdicaoDTO dto = edicao(Perfil.REPRESENTANTE);
+        dto.setDataExpiracao("31/12/2099 23:59");
+
+        ResponseStatusException erro = assertThrows(ResponseStatusException.class, () -> service.atualizarUsuario(dto));
+
+        assertEquals(400, erro.getStatusCode().value());
     }
 
     @Test
@@ -93,8 +116,8 @@ class AdminUsuarioServiceTest {
         dto.setId(2L);
         dto.setPerfil(perfil);
         dto.setStatusUsuario(StatusUsuario.INATIVO);
-        dto.setPlanoAssinatura(PlanoAssinatura.BASICO);
-        dto.setStatusPagamento(StatusPagamento.EXPIRADO);
+        dto.setPlanoAssinatura(PlanoAssinatura.TRIAL);
+        dto.setStatusPagamento(StatusPagamento.TRIAL);
         return dto;
     }
 }

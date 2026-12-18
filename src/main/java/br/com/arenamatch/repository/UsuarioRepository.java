@@ -1,15 +1,18 @@
 package br.com.arenamatch.repository;
 
 import br.com.arenamatch.entity.Usuario;
+import br.com.arenamatch.enums.PlanoAssinatura;
+import jakarta.persistence.LockModeType;
+import java.time.LocalDateTime;
+import java.util.Collection;
+import java.util.List;
+import java.util.Optional;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
-import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.stereotype.Repository;
-import org.springframework.transaction.annotation.Transactional;
-import java.time.LocalDateTime;
-import java.util.Optional;
 
 @Repository
 public interface UsuarioRepository extends JpaRepository<Usuario, Long> {
@@ -26,15 +29,24 @@ public interface UsuarioRepository extends JpaRepository<Usuario, Long> {
             """)
     Page<Usuario> buscarPorNomeOuEmail(String termo, Pageable pageable);
 
-    @Modifying
-    @Transactional
+    /**
+     * ARENA-112: ponto único de serialização da cobrança. Todo processamento que altera assinatura,
+     * cobrança ou concessão trava a linha do usuário antes (SELECT ... FOR UPDATE).
+     */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select u from Usuario u where u.id = :id")
+    Optional<Usuario> travarPorId(Long id);
+
+    /** Projeções vencidas: o job de vigência recalcula (substitui a conversão de trials expirados). */
     @Query("""
-            update Usuario u
-               set u.planoAssinatura = br.com.arenamatch.enums.PlanoAssinatura.BASICO,
-                   u.statusPagamento = br.com.arenamatch.enums.StatusPagamento.EXPIRADO
-             where u.planoAssinatura = br.com.arenamatch.enums.PlanoAssinatura.TRIAL
-               and u.dataExpiracao is not null
-               and u.dataExpiracao < :agora
+            select u.id
+              from Usuario u
+             where u.dataExpiracao is not null
+               and u.dataExpiracao <= :agora
+               and (u.planoAssinatura is null or u.planoAssinatura <> br.com.arenamatch.enums.PlanoAssinatura.BASICO)
             """)
-    int converterTrialsExpiradosParaBasico(LocalDateTime agora);
+    List<Long> buscarIdsComProjecaoVencida(LocalDateTime agora);
+
+    @Query("select u.id from Usuario u where u.planoAssinatura in :planos order by u.id")
+    List<Long> buscarIdsPorPlano(Collection<PlanoAssinatura> planos);
 }

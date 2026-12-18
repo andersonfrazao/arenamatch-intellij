@@ -174,6 +174,9 @@ class GestaoTimeAuthorizationServiceTest {
         usuario.setEmail("representante@arena.test");
         usuario.setPlanoAssinatura(plano);
         usuario.setStatusPagamento(pagamento);
+        if (pagamento == StatusPagamento.PAGO) {
+            usuario.setDataExpiracao(java.time.LocalDateTime.now().plusDays(30)); // ARENA-112: período pago
+        }
         return usuario;
     }
 

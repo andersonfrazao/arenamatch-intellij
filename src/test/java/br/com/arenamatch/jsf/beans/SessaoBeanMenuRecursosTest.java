@@ -18,7 +18,7 @@ class SessaoBeanMenuRecursosTest {
 
     @Test
     void proPagoMostraRecursosProAtivados() {
-        SessaoBean sessao = sessao(PlanoAssinatura.PRO, StatusPagamento.PAGO, null);
+        SessaoBean sessao = sessao(PlanoAssinatura.PRO, StatusPagamento.PAGO, LocalDateTime.now().plusDays(30));
 
         assertEquals("ATIVADO", sessao.getEstadoRecursosPro());
         assertFalse(sessao.isPremiumAtivo());
@@ -26,7 +26,7 @@ class SessaoBeanMenuRecursosTest {
 
     @Test
     void premiumPagoAtivaProEPremium() {
-        SessaoBean sessao = sessao(PlanoAssinatura.PREMIUM, StatusPagamento.PAGO, null);
+        SessaoBean sessao = sessao(PlanoAssinatura.PREMIUM, StatusPagamento.PAGO, LocalDateTime.now().plusDays(30));
 
         assertEquals("ATIVADO", sessao.getEstadoRecursosPro());
         assertTrue(sessao.isPremiumAtivo());
