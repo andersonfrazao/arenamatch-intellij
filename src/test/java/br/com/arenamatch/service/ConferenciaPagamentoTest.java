@@ -47,10 +47,18 @@ class ConferenciaPagamentoTest {
     }
 
     @Test
-    void ambienteTrocado() {
-        assertEquals(DivergenciaPagamento.AMBIENTE, conferir(pagamento(CONTA, true, "BRL", "19.90", null)));
+    void pagamentoDeTesteNaoLiberaProducao() {
         assinatura.setAmbiente(AmbientePagamento.PRODUCAO);
         assertEquals(DivergenciaPagamento.AMBIENTE, conferir(pagamento(CONTA, false, "BRL", "19.90", null)));
+        assertNull(conferir(pagamento(CONTA, true, "BRL", "19.90", null)));
+    }
+
+    @Test
+    void contaDeTesteDoMercadoPagoChegaComLiveModeTrue() {
+        // Ambiente TESTE: as contas de teste (credenciais APP_USR) geram pagamentos com live_mode=true.
+        assertNull(conferir(pagamento(CONTA, true, "BRL", "19.90", null)));
+        // A conta recebedora continua sendo conferida.
+        assertEquals(DivergenciaPagamento.CONTA, conferir(pagamento("999", true, "BRL", "19.90", null)));
     }
 
     @Test

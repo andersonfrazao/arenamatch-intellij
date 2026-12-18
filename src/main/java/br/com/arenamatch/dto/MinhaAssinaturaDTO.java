@@ -46,4 +46,6 @@ public class MinhaAssinaturaDTO {
     private String protocoloArrependimento;
     private boolean devolucaoEmProcessamento;
     private boolean simulador;
+    /** Chave pública do formulário de cartão do Mercado Pago (ARENA-122); vazia no simulador. Não é segredo. */
+    private String chavePublicaCartao;
 }

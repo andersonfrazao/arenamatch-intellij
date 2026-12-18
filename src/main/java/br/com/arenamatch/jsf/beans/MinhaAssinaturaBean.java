@@ -10,6 +10,7 @@ import br.com.arenamatch.enums.EstadoAssinatura;
 import br.com.arenamatch.enums.ModalidadeAssinatura;
 import br.com.arenamatch.jsf.client.AssinaturaClient;
 import jakarta.annotation.PostConstruct;
+import jakarta.faces.context.FacesContext;
 import jakarta.faces.view.ViewScoped;
 import jakarta.inject.Inject;
 import jakarta.inject.Named;
@@ -51,6 +52,8 @@ public class MinhaAssinaturaBean implements Serializable {
     @Getter @Setter private String cpf;
     @Getter @Setter private String emailPagador;
     @Getter @Setter private boolean aceiteTermos;
+    /** Só no gateway simulado: resultado do cartão de teste (o valor é o token fictício). */
+    @Getter @Setter private String cartaoTeste = "SIM-CARTAO-APROVADO";
     @Getter @Setter private String motivoCancelamento;
 
     @PostConstruct
@@ -77,14 +80,35 @@ public class MinhaAssinaturaBean implements Serializable {
 
     // ------------------------------------------------------------------ ações
 
+    /** Pix (botão "Continuar para o pagamento"). */
     public void assinar() {
+        enviar(null);
+    }
+
+    /**
+     * Cartão (ARENA-122): chamado pelo formulário do Mercado Pago depois de gerar o token, que chega como parâmetro
+     * da requisição e não fica guardado no Bean. O resultado volta ao JavaScript em "ok" para liberar o formulário.
+     */
+    public void assinarComCartao() {
+        String token = FacesContext.getCurrentInstance().getExternalContext().getRequestParameterMap().get("tokenCartao");
+        boolean ok = false;
+        if (token == null || token.isBlank()) {
+            MensagemTela.aviso("Cartão", "Preencha os dados do cartão.");
+        } else {
+            modalidade = ModalidadeAssinatura.CARTAO_RECORRENTE.name();
+            ok = enviar(token);
+        }
+        PrimeFaces.current().ajax().addCallbackParam("ok", ok);
+    }
+
+    private boolean enviar(String tokenCartao) {
         if (!aceiteTermos) {
             MensagemTela.aviso("Termos", "Para assinar, aceite os termos de uso e a política de privacidade.");
-            return;
+            return false;
         }
         if (assinatura != null && !assinatura.isCpfCadastrado() && (cpf == null || cpf.replaceAll("\\D", "").length() != 11)) {
             MensagemTela.aviso("CPF", "Informe o CPF (11 dígitos) para a nota fiscal.");
-            return;
+            return false;
         }
         ContratacaoDTO dto = new ContratacaoDTO();
         dto.setModalidade(ModalidadeAssinatura.valueOf(modalidade));
@@ -92,11 +116,14 @@ public class MinhaAssinaturaBean implements Serializable {
         dto.setEmailPagador(emailPagador);
         dto.setAceiteTermos(true);
         dto.setVersaoTermos(assinatura != null ? assinatura.getVersaoTermos() : null);
+        dto.setTokenCartao(tokenCartao);
         try {
             CheckoutDTO checkout = assinaturaClient.contratar(dto);
             MensagemTela.redirecionar(checkout.getUrl());
+            return true;
         } catch (Exception e) {
-            MensagemTela.erro(e, "Não foi possível abrir o pagamento.");
+            MensagemTela.erro(e, "Não foi possível concluir o pagamento.");
+            return false;
         }
     }
 
@@ -163,9 +190,10 @@ public class MinhaAssinaturaBean implements Serializable {
             }
             return;
         }
-        // Cartão: nova autorização no Mercado Pago, começando no fim do período já pago (sem cobrança dupla).
+        // Cartão (ARENA-122): a nova autorização sai do formulário do cartão (assinarComCartao), começando no fim do
+        // período já pago, sem cobrança dupla.
         modalidade = ModalidadeAssinatura.CARTAO_RECORRENTE.name();
-        assinar();
+        MensagemTela.aviso("Cartão", "Preencha os dados do cartão para reativar.");
     }
 
     // ------------------------------------------------------------------ apresentação

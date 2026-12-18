@@ -17,6 +17,8 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Supplier;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.MediaType;
@@ -37,6 +39,9 @@ import org.springframework.web.client.RestClientResponseException;
 public class MercadoPagoGateway implements GatewayPagamento {
 
     private static final DateTimeFormatter FORMATO_MP = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss.SSSXXX");
+    /** Código no começo do campo "message" do erro, ex.: "CC_VAL_433 Credit card validation has failed". */
+    private static final Pattern CODIGO_ERRO_MP = Pattern.compile("\"message\"\\s*:\\s*\"([A-Z]{2,}(?:_[A-Z0-9]+)+)\\b");
+    private static final Pattern MENSAGEM_ERRO_MP = Pattern.compile("\"message\"\\s*:\\s*\"([^\"]{1,300})\"");
 
     private final PagamentoProperties properties;
     private final RestClient restClient;
@@ -57,22 +62,36 @@ public class MercadoPagoGateway implements GatewayPagamento {
 
     @Override
     public Contrato criarContratoRecorrente(NovoContrato novo) {
+        return paraContrato(post("/preapproval", corpoContrato(novo), novo.referencia()));
+    }
+
+    /**
+     * Corpo do preapproval. Com o token do cartão (ARENA-122), o contrato nasce "authorized" e a 1ª mensalidade é
+     * cobrada na hora (ou em start_date, na reativação); a recusa do cartão volta como 400 na mesma chamada.
+     * Testado em 18/12/2026 no sandbox e em produção (ARENA-60, comentários 10218 e 10219).
+     */
+    ObjectNode corpoContrato(NovoContrato novo) {
         ObjectNode corpo = objectMapper.createObjectNode();
         corpo.put("reason", novo.descricao());
         corpo.put("external_reference", novo.referencia());
         corpo.put("payer_email", novo.emailPagador());
         corpo.put("back_url", novo.urlRetorno());
-        corpo.put("status", STATUS_CONTRATO_PENDENTE);
+        if (novo.tokenCartao() != null && !novo.tokenCartao().isBlank()) {
+            corpo.put("card_token_id", novo.tokenCartao());
+            corpo.put("status", STATUS_CONTRATO_AUTORIZADO);
+        } else {
+            corpo.put("status", STATUS_CONTRATO_PENDENTE);
+        }
         ObjectNode recorrencia = corpo.putObject("auto_recurring");
         recorrencia.put("frequency", 1);
         recorrencia.put("frequency_type", "months");
         recorrencia.put("transaction_amount", novo.valor());
         recorrencia.put("currency_id", novo.moeda());
         if (novo.inicioEm() != null) {
-            // Reativação: a 1ª cobrança só em pago_ate (confirmar no spike).
+            // Reativação: a 1ª cobrança só em pago_ate (confirmado no sandbox em 18/12/2026).
             recorrencia.put("start_date", formatar(novo.inicioEm()));
         }
-        return paraContrato(post("/preapproval", corpo, novo.referencia()));
+        return corpo;
     }
 
     @Override
@@ -198,17 +217,38 @@ public class MercadoPagoGateway implements GatewayPagamento {
         try {
             return chamada.get();
         } catch (HttpClientErrorException e) {
-            throw new RecusouException("Mercado Pago recusou (" + e.getStatusCode().value() + ")");
+            throw new RecusouException("Mercado Pago recusou (" + e.getStatusCode().value() + codigoErro(e) + ")");
         } catch (RestClientResponseException e) {
             HttpStatusCode status = e.getStatusCode();
             if (status.is4xxClientError()) {
-                throw new RecusouException("Mercado Pago recusou (" + status.value() + ")");
+                throw new RecusouException("Mercado Pago recusou (" + status.value() + codigoErro(e) + ")");
             }
             throw new IndisponivelException("Mercado Pago indisponivel (" + status.value() + ")", e);
         } catch (ResourceAccessException e) {
             throw new IndisponivelException(e.getCause() instanceof SocketTimeoutException
                     ? "Mercado Pago sem resposta (timeout)" : "Falha de comunicacao com o Mercado Pago", e);
         }
+    }
+
+    /**
+     * Só o código da recusa (ex.: " CC_VAL_433"), para o log ajudar a entender recusas de cartão. Nunca devolve o
+     * resto da mensagem, que pode trazer dados do pagador.
+     */
+    static String codigoErro(RestClientResponseException e) {
+        String corpo = e.getResponseBodyAsString();
+        Matcher m = CODIGO_ERRO_MP.matcher(corpo == null ? "" : corpo);
+        if (m.find()) {
+            return " " + m.group(1);
+        }
+        // Sem código: a mensagem do Mercado Pago, sem e-mails nem números longos (CPF, cartão, ids).
+        Matcher msg = MENSAGEM_ERRO_MP.matcher(corpo == null ? "" : corpo);
+        if (!msg.find()) {
+            return "";
+        }
+        String texto = msg.group(1)
+                .replaceAll("[^\\s@\"]+@[^\\s@\"]+", "[e-mail]")
+                .replaceAll("\\d{4,}", "[n]");
+        return " " + (texto.length() > 120 ? texto.substring(0, 120) : texto);
     }
 
     // ------------------------------------------------------------------ conversão

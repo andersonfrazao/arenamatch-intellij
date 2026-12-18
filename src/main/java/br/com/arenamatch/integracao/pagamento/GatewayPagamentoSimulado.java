@@ -27,6 +27,9 @@ import org.springframework.stereotype.Component;
 public class GatewayPagamentoSimulado implements GatewayPagamento {
 
     public static final String CONTA_SIMULADA = "SIMULADA-0001";
+    /** Tokens do formulário de cartão de teste (ARENA-122): qualquer outro valor é recusado. */
+    public static final String TOKEN_CARTAO_APROVADO = "SIM-CARTAO-APROVADO";
+    public static final String TOKEN_CARTAO_RECUSADO = "SIM-CARTAO-RECUSADO";
 
     /** Evento que o simulador "enviaria" por webhook. */
     public record EventoSimulado(String topico, String recursoId) {
@@ -35,7 +38,8 @@ public class GatewayPagamentoSimulado implements GatewayPagamento {
     public enum Resultado { APROVADO, RECUSADO, PENDENTE }
 
     private final Clock clock;
-    private final AtomicLong sequencia = new AtomicLong(1000);
+    /** Começa no relógio para os ids não se repetirem depois de reiniciar a aplicação com o mesmo banco. */
+    private final AtomicLong sequencia;
     private final Map<String, Contrato> contratos = new ConcurrentHashMap<>();
     private final Map<String, NovoCheckout> checkouts = new ConcurrentHashMap<>();
     private final Map<String, Fatura> faturas = new ConcurrentHashMap<>();
@@ -46,6 +50,7 @@ public class GatewayPagamentoSimulado implements GatewayPagamento {
 
     public GatewayPagamentoSimulado(Clock clock) {
         this.clock = clock;
+        this.sequencia = new AtomicLong(clock.millis());
     }
 
     // ------------------------------------------------------------------ contrato da interface
@@ -57,6 +62,20 @@ public class GatewayPagamentoSimulado implements GatewayPagamento {
             throw new RecusouException("payer_email invalido");
         }
         String id = "SIM-PRE-" + sequencia.incrementAndGet();
+        if (novo.tokenCartao() != null) {
+            // ARENA-122: cartão digitado na tela. Como no Mercado Pago, a recusa volta na hora e a aprovação já nasce
+            // autorizada, cobrando a 1ª mensalidade (ou só em inicioEm, na reativação).
+            if (!TOKEN_CARTAO_APROVADO.equals(novo.tokenCartao())) {
+                throw new RecusouException("CC_VAL_433 (cartao de teste recusado)");
+            }
+            Contrato contrato = new Contrato(id, novo.referencia(), STATUS_CONTRATO_AUTORIZADO, null, novo.valor(),
+                    novo.inicioEm());
+            contratos.put(id, contrato);
+            if (novo.inicioEm() == null || !novo.inicioEm().isAfter(agora())) {
+                cobrarCiclo(contrato, Resultado.APROVADO, novo.referencia());
+            }
+            return contrato;
+        }
         Contrato contrato = new Contrato(id, novo.referencia(), STATUS_CONTRATO_PENDENTE,
                 "pagamento-simulado.xhtml?ref=" + novo.referencia(), novo.valor(), novo.inicioEm());
         contratos.put(id, contrato);

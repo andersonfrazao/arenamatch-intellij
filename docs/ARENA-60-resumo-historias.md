@@ -10,7 +10,7 @@ Para usar as integrações reais, basta configurar as credenciais em variável d
 
 Há uma branch por história, empilhadas nesta ordem:
 
-`ARENA-121` → `ARENA-112` → `ARENA-113` → `ARENA-114` → `ARENA-115` → `ARENA-110` → `ARENA-116` → `ARENA-119`
+`ARENA-121` → `ARENA-112` → `ARENA-113` → `ARENA-114` → `ARENA-115` → `ARENA-110` → `ARENA-116` → `ARENA-119` → `ARENA-122`
 
 Cada branch contém só o commit da sua história e passa nos testes sozinha. A última reúne tudo. Versão no login: **0.26.0** na ARENA-121 e **0.27.0** a partir da ARENA-112.
 
@@ -104,6 +104,16 @@ A conta ADMIN só administra e a conta de time só joga.
   - fechar a venda ou remover um piloto não afeta quem já assina.
 - **Simulador do admin:** só existe com o gateway simulado.
 
+## ARENA-122 — Cartão de crédito sem conta no Mercado Pago
+
+- **Cartão na própria tela:** em Minha assinatura, o cartão é digitado no formulário do Mercado Pago (Card Payment Brick), sem sair do Arena Match. Os campos são do Mercado Pago; o Arena Match recebe só um token de uso único.
+- **Assinatura já autorizada:** o contrato nasce `authorized` com o cartão, e a 1ª mensalidade é cobrada na hora (na reativação, só no fim do período pago). O acesso continua liberado só pelo pagamento confirmado.
+- **Recusa na hora:** mensagem amigável na tela, que orienta a conferir o cartão e o e-mail ou pagar com Pix.
+- **E-mail:** quem tem conta no Mercado Pago ou no Mercado Livre usa o e-mail dela; quem não tem usa o seu. Em 18/12/2026, o sandbox aprovou com comprador de teste e a produção aprovou com o e-mail da conta do pagador (com outro e-mail, recusou). Falta comprovar em produção alguém sem nenhuma conta.
+- **Só crédito**, sem parcelamento. Nova variável `MP_PUBLIC_KEY` (chave pública, não é segredo).
+- **Sem cobrança dupla:** um contrato de cartão já criado nunca é recriado.
+- **Simulado:** "cartão de teste" aprovado ou recusado no lugar do formulário.
+
 ## Fora desta entrega
 
 | História | Assunto |
@@ -119,4 +129,4 @@ A conta ADMIN só administra e a conta de time só joga.
 1. **Abrir a venda:** em Admin → Assinaturas → Venda, primeiro para alguns pilotos e depois para todos.
 2. **Usuários antigos com PRO:** conferir quem tem PRO/PREMIUM sem `data_expiracao` futura. Na primeira subida, ligar `PAGAMENTO_MIGRACAO_TESTE_120=true`.
 3. **Textos legais:** termos, privacidade, FAQ e planos ainda dependem de validação jurídica.
-4. **Mercado Pago real:** precisa das credenciais em variável de ambiente e de uma URL pública para o webhook.
+4. **Mercado Pago real:** precisa das credenciais em variável de ambiente (`MP_ACCESS_TOKEN`, `MP_PUBLIC_KEY`, `MP_WEBHOOK_SECRET`, `MP_CONTA_RECEBEDORA`) e de uma URL pública para o webhook.

@@ -914,8 +914,10 @@ public class ProcessamentoPagamentoService {
                 && !contaRecebedora.equals(p.contaRecebedora())) {
             return DivergenciaPagamento.CONTA;
         }
-        boolean producao = a.getAmbiente() == AmbientePagamento.PRODUCAO;
-        if (producao != p.producao()) {
+        // Pagamento de teste nunca libera acesso em produção. O contrário não se confere: as contas de teste do
+        // Mercado Pago usam credenciais APP_USR e os pagamentos delas chegam com live_mode=true (sandbox,
+        // 18/12/2026). No teste, quem garante a origem é a conta recebedora (a vendedora de teste), conferida acima.
+        if (a.getAmbiente() == AmbientePagamento.PRODUCAO && !p.producao()) {
             return DivergenciaPagamento.AMBIENTE;
         }
         if (p.moeda() != null && !"BRL".equals(p.moeda())) {

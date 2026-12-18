@@ -29,6 +29,8 @@ public class AssinaturaRetornoBean implements Serializable {
     @Getter private String situacao = SituacaoCheckoutDTO.AGUARDANDO;
     @Getter private String acessoAte;
     @Getter private int consultas;
+    /** O plano da sessão mudou nesta consulta: o topo e o menu, já desenhados, precisam de uma recarga. */
+    @Getter private boolean recarregarTopo;
 
     @PostConstruct
     public void init() {
@@ -49,6 +51,9 @@ public class AssinaturaRetornoBean implements Serializable {
             SituacaoCheckoutDTO dto = assinaturaClient.situacao(referencia);
             situacao = dto.getSituacao();
             if (SituacaoCheckoutDTO.CONFIRMADO.equals(situacao)) {
+                recarregarTopo = sessaoBean.getUsuarioLogado() != null
+                        && (sessaoBean.getUsuarioLogado().getPlanoAssinatura() != dto.getPlanoAssinatura()
+                        || sessaoBean.getUsuarioLogado().getStatusPagamento() != dto.getStatusPagamento());
                 sessaoBean.atualizarPlano(dto.getPlanoAssinatura(), dto.getStatusPagamento(), dto.getAcessoAte());
                 acessoAte = fim(dto.getAcessoAte());
             }
