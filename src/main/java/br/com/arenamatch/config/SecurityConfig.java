@@ -47,7 +47,9 @@ public class SecurityConfig {
                 ).permitAll()
                 .requestMatchers(HttpMethod.GET,
                     "/api/cadastro/endereco/cep",
-                    "/api/cadastro/endereco/coordenadas"
+                    "/api/cadastro/endereco/coordenadas",
+                    // ARENA-115: preços da página de planos.
+                    "/api/assinaturas/ofertas"
                 ).permitAll()
                 // ARENA-121: a conta ADMIN só administra e a conta de time só joga.
                 .requestMatchers("/api/admin/**").hasRole("ADMIN")

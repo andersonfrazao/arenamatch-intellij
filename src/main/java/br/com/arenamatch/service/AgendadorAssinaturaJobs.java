@@ -19,12 +19,15 @@ public class AgendadorAssinaturaJobs {
 
     private final EventoGatewayService eventoGatewayService;
     private final ExecutorOperacoesPendentes executor;
+    private final VigenciaAssinaturaService vigenciaService;
     private final ReconciliacaoPagamentoService reconciliacaoService;
 
     public AgendadorAssinaturaJobs(EventoGatewayService eventoGatewayService, ExecutorOperacoesPendentes executor,
+                                   VigenciaAssinaturaService vigenciaService,
                                    ReconciliacaoPagamentoService reconciliacaoService) {
         this.eventoGatewayService = eventoGatewayService;
         this.executor = executor;
+        this.vigenciaService = vigenciaService;
         this.reconciliacaoService = reconciliacaoService;
     }
 
@@ -40,7 +43,13 @@ public class AgendadorAssinaturaJobs {
 
     @Scheduled(fixedDelay = 60_000, initialDelay = 30_000)
     public void vigencia() {
+        rodar("vigencia", vigenciaService::executar);
         rodar("reconciliacao rapida", reconciliacaoService::talvezReconciliarRapido);
+    }
+
+    @Scheduled(cron = "0 0 9 * * *", zone = FUSO)
+    public void lembretesPix() {
+        rodar("lembretes Pix", vigenciaService::enviarLembretesPix);
     }
 
     @Scheduled(cron = "0 0 3 * * *", zone = FUSO)
