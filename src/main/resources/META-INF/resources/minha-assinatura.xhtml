@@ -13,9 +13,13 @@
         <!-- ARENA-114/116/110: estilos em css/assinatura.css (prefixo assinatura-). O que pode ser feito vem
              decidido da API (/api/assinaturas/minha); a tela só mostra. Mensagens no growl desta página. -->
         <h:outputStylesheet library="css" name="assinatura.css"/>
+        <script src="#{request.contextPath}/js/assinatura-cartao.js?v=122"></script>
 
         <h:form id="formAssinatura" styleClass="assinatura">
-            <p:growl id="msgs" showDetail="true" life="7000"/>
+            <p:growl id="msgs" showDetail="true" life="9000"/>
+            <!-- ARENA-122: envia o token do cartão (só a mensagem é atualizada, para o formulário do cartão continuar). -->
+            <p:remoteCommand name="amAssinarCartao" action="#{minhaAssinaturaBean.assinarComCartao}"
+                             process="@this painelContratacao" update="msgs" oncomplete="AmCartao.concluido(args);"/>
 
             <h:panelGroup id="conteudo" layout="block" styleClass="am-stack assinatura-conteudo">
 
@@ -75,8 +79,9 @@
                         <ui:fragment rendered="#{a.estado eq 'EM_ATRASO' and a.modalidade eq 'CARTAO_RECORRENTE'}">
                             <div class="am-alert am-alert--warning" role="status">
                                 <i class="fas fa-credit-card" aria-hidden="true"></i>
-                                <span>O cartão não foi aprovado. Atualize o cartão na sua conta do Mercado Pago, em
-                                    <strong>Assinaturas</strong>; o Mercado Pago tenta a cobrança de novo nos próximos dias.</span>
+                                <span>O cartão não foi aprovado. O Mercado Pago tenta a cobrança de novo nos próximos dias:
+                                    confira se o cartão tem limite. Se você tem conta no Mercado Pago, também pode trocar o cartão
+                                    em <strong>Assinaturas</strong>.</span>
                             </div>
                         </ui:fragment>
 
@@ -153,11 +158,11 @@
 
                                 <ui:fragment rendered="#{minhaAssinaturaBean.cartaoSelecionado}">
                                     <div class="am-field">
-                                        <p:outputLabel for="emailPagador" value="E-mail da sua conta do Mercado Pago" styleClass="am-field-label"/>
+                                        <p:outputLabel for="emailPagador" value="E-mail para o pagamento" styleClass="am-field-label"/>
                                         <p:inputText id="emailPagador" value="#{minhaAssinaturaBean.emailPagador}" maxlength="150"
                                                      pt:type="email" pt:autocomplete="email" pt:aria-describedby="assinaturaEmailAjuda"/>
-                                        <span id="assinaturaEmailAjuda" class="am-field-hint">Precisa ser o mesmo e-mail com que você entra
-                                            no Mercado Pago. Ele não fica guardado no Arena Match.</span>
+                                        <span id="assinaturaEmailAjuda" class="am-field-hint">Se você tem conta no Mercado Pago ou no
+                                            Mercado Livre, use o e-mail dela. Se não tem, use o seu e-mail. Ele não fica guardado no Arena Match.</span>
                                     </div>
                                 </ui:fragment>
 
@@ -169,18 +174,47 @@
                                         incluindo renovação, cancelamento e o direito de desistir em 7 dias.</span>
                                 </div>
 
-                                <div class="am-actions am-actions--end">
-                                    <p:commandButton value="Continuar para o pagamento" icon="fas fa-lock" rendered="#{not a.podeReativar}"
-                                                     action="#{minhaAssinaturaBean.assinar}"
-                                                     process="painelContratacao" update="painelContratacao msgs"
-                                                     styleClass="ui-button-success font-bold"/>
-                                    <p:commandButton value="Reativar no Mercado Pago" icon="fas fa-lock" rendered="#{a.podeReativar}"
-                                                     action="#{minhaAssinaturaBean.reativar}"
-                                                     process="painelContratacao" update="painelContratacao msgs"
-                                                     styleClass="ui-button-success font-bold"/>
-                                </div>
+                                <!-- ARENA-122: o cartão é digitado no formulário do Mercado Pago, aqui mesmo. O token de uso
+                                     único vai para minhaAssinaturaBean.assinarComCartao (js/assinatura-cartao.js). -->
+                                <ui:fragment rendered="#{minhaAssinaturaBean.cartaoSelecionado}">
+                                    <ui:fragment rendered="#{a.simulador}">
+                                        <div class="assinatura-cartao-simulado am-stack">
+                                            <div class="am-field">
+                                                <p:outputLabel for="cartaoTeste" value="Cartão de teste (ambiente simulado)" styleClass="am-field-label"/>
+                                                <p:selectOneRadio id="cartaoTeste" value="#{minhaAssinaturaBean.cartaoTeste}" layout="pageDirection"
+                                                                  styleClass="assinatura-modalidades">
+                                                    <f:selectItem itemValue="SIM-CARTAO-APROVADO" itemLabel="Cartão aprovado"/>
+                                                    <f:selectItem itemValue="SIM-CARTAO-RECUSADO" itemLabel="Cartão recusado"/>
+                                                </p:selectOneRadio>
+                                            </div>
+                                            <div class="am-actions am-actions--end">
+                                                <p:commandButton id="botaoCartaoTeste" type="button" icon="fas fa-lock"
+                                                                 value="#{a.podeReativar ? 'Reativar com o cartão de teste' : 'Pagar com o cartão de teste'}"
+                                                                 onclick="AmCartao.enviarSimulado(this);" styleClass="ui-button-success font-bold"/>
+                                            </div>
+                                        </div>
+                                    </ui:fragment>
+                                    <ui:fragment rendered="#{not a.simulador}">
+                                        <div id="assinaturaCartao" class="assinatura-cartao" data-chave="#{a.chavePublicaCartao}"
+                                             data-valor="#{a.valorMensal}" data-email="#{minhaAssinaturaBean.emailPagador}"
+                                             data-botao="#{a.podeReativar ? 'Reativar o PRO' : 'Assinar o PRO'}"
+                                             aria-label="Dados do cartão de crédito"></div>
+                                        <script>AmCartao.montar('assinaturaCartao');</script>
+                                    </ui:fragment>
+                                </ui:fragment>
+
+                                <ui:fragment rendered="#{not minhaAssinaturaBean.cartaoSelecionado and not a.podeReativar}">
+                                    <div class="am-actions am-actions--end">
+                                        <p:commandButton value="Continuar para o pagamento" icon="fas fa-lock"
+                                                         action="#{minhaAssinaturaBean.assinar}"
+                                                         process="painelContratacao" update="painelContratacao msgs"
+                                                         styleClass="ui-button-success font-bold"/>
+                                    </div>
+                                </ui:fragment>
                                 <p class="assinatura-ajuda"><i class="fas fa-shield-halved" aria-hidden="true"></i>
-                                    O pagamento é feito no Mercado Pago. O Arena Match não recebe os dados do seu cartão.</p>
+                                    #{minhaAssinaturaBean.cartaoSelecionado
+                                      ? 'Os dados do cartão vão direto para o Mercado Pago. O Arena Match não recebe nem guarda o número do seu cartão.'
+                                      : 'O Pix é pago no Mercado Pago, sem precisar de conta.'}</p>
                             </h:panelGroup>
                         </section>
                     </ui:fragment>

@@ -127,7 +127,7 @@ class LiberacaoVendaServiceTest {
     }
 
     @Test
-    void mercadoPagoSoVendeComAsTresCredenciais() {
+    void mercadoPagoSoVendeComTodasAsCredenciais() {
         properties.setGateway(PagamentoProperties.GATEWAY_MERCADO_PAGO);
         properties.getMercadopago().setAccessToken("token");
         properties.getMercadopago().setWebhookSecret("segredo");
@@ -138,6 +138,11 @@ class LiberacaoVendaServiceTest {
         assertThrows(ResponseStatusException.class, () -> service.alterarVenda(alterar(true)));
 
         properties.getMercadopago().setContaRecebedora("123");
+        // ARENA-122: sem a chave pública o formulário de cartão não abre.
+        assertFalse(service.situacao().isGatewayPronto());
+        assertTrue(service.situacao().getMotivoGatewayNaoPronto().contains("MP_PUBLIC_KEY"));
+
+        properties.getMercadopago().setPublicKey("APP_USR-chave-publica");
         assertTrue(service.situacao().isGatewayPronto());
         assertNull(service.situacao().getMotivoGatewayNaoPronto());
     }

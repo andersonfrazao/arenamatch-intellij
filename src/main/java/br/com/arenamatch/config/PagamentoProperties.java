@@ -39,6 +39,8 @@ public class PagamentoProperties {
     @Setter
     public static class MercadoPago {
         private String accessToken;
+        /** Chave pública do formulário de cartão no navegador (ARENA-122). Não é segredo. */
+        private String publicKey;
         private String webhookSecret;
         private String contaRecebedora;
         private AmbientePagamento ambiente = AmbientePagamento.TESTE;
@@ -53,7 +55,7 @@ public class PagamentoProperties {
 
     /**
      * Por que o gateway configurado não pode vender agora, ou null quando pode: o simulado não vende em produção e o
-     * Mercado Pago só vende com as três credenciais.
+     * Mercado Pago só vende com as credenciais e a chave pública do formulário de cartão.
      */
     public String motivoGatewayNaoPronto() {
         if (isGatewaySimulado()) {
@@ -62,8 +64,8 @@ public class PagamentoProperties {
                     : null;
         }
         if (!temTexto(mercadopago.getAccessToken()) || !temTexto(mercadopago.getWebhookSecret())
-                || !temTexto(mercadopago.getContaRecebedora())) {
-            return "Faltam credenciais do Mercado Pago (MP_ACCESS_TOKEN, MP_WEBHOOK_SECRET ou MP_CONTA_RECEBEDORA).";
+                || !temTexto(mercadopago.getContaRecebedora()) || !temTexto(mercadopago.getPublicKey())) {
+            return "Faltam credenciais do Mercado Pago (MP_ACCESS_TOKEN, MP_PUBLIC_KEY, MP_WEBHOOK_SECRET ou MP_CONTA_RECEBEDORA).";
         }
         return null;
     }

@@ -46,6 +46,9 @@ public class ContratacaoAssinaturaService {
 
     private static final Logger LOG = LoggerFactory.getLogger(ContratacaoAssinaturaService.class);
     private static final long SEGUNDOS_ENTRE_SINCRONIZACOES = 5;
+    /** Recusa do cartão (ex.: CC_VAL_433). Em produção, quem tem conta no Mercado Pago precisa usar o e-mail dela. */
+    static final String MENSAGEM_CARTAO_RECUSADO = "O Mercado Pago não aprovou o cartão. Confira os dados do cartão e o "
+            + "e-mail: se você tem conta no Mercado Pago ou no Mercado Livre, use o e-mail dela. Você também pode pagar com Pix.";
 
     private final GatewayPagamento gateway;
     private final AssinaturaRepository assinaturaRepository;
@@ -116,15 +119,21 @@ public class ContratacaoAssinaturaService {
         }
         String emailPagador = dto.getEmailPagador() != null && !dto.getEmailPagador().isBlank()
                 ? dto.getEmailPagador().trim() : usuario.getEmail();
-        if (modalidade == ModalidadeAssinatura.CARTAO_RECORRENTE && !emailPagador.matches("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$")) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Informe o e-mail da sua conta do Mercado Pago.");
+        if (modalidade == ModalidadeAssinatura.CARTAO_RECORRENTE) {
+            if (!emailPagador.matches("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$")) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Informe um e-mail válido para o pagamento.");
+            }
+            // ARENA-122: o cartão é digitado no formulário do Mercado Pago, que devolve um token de uso único.
+            if (dto.getTokenCartao() == null || dto.getTokenCartao().isBlank()) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Preencha os dados do cartão.");
+            }
         }
 
         Intencao intencao = transactionTemplate.execute(status -> registrarIntencao(usuario.getId(), modalidade, dto));
         if (intencao.existente() != null) {
             return intencao.existente();
         }
-        return abrirCheckout(intencao, emailPagador);
+        return abrirCheckout(intencao, emailPagador, dto.getTokenCartao());
     }
 
     private Intencao registrarIntencao(Long usuarioId, ModalidadeAssinatura modalidade, ContratacaoDTO dto) {
@@ -135,6 +144,16 @@ public class ContratacaoAssinaturaService {
         Optional<Assinatura> pendente = assinaturaRepository.findFirstByUsuarioIdAndEstado(usuarioId, EstadoAssinatura.PENDENTE);
         if (pendente.isPresent()) {
             Assinatura p = pendente.get();
+            if (cartaoJaEnviado(p, agora)) {
+                // O contrato do cartão já existe no Mercado Pago: nunca abrir um segundo (seria cobrança dupla). O
+                // cliente volta para a página que acompanha a confirmação.
+                return new Intencao(new CheckoutDTO(retornoInterno(p.getReferencia().toString()), p.getReferencia().toString()),
+                        null, null, null, null, null, null, null, null);
+            }
+            if (cartaoEmEnvio(p, agora)) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT,
+                        "Estamos processando o seu pagamento no cartão. Aguarde alguns instantes.");
+            }
             boolean linkValido = p.getCheckoutUrl() != null && p.getCheckoutExpiraEm() != null
                     && p.getCheckoutExpiraEm().isAfter(agora);
             if (linkValido && p.getModalidade() == modalidade) {
@@ -208,19 +227,34 @@ public class ContratacaoAssinaturaService {
                 cobranca.getReferencia().toString(), inicioRecorrencia, salva.getCheckoutExpiraEm(), oferta.getValor());
     }
 
-    private CheckoutDTO abrirCheckout(Intencao i, String emailPagador) {
+    /**
+     * ARENA-122: no cartão, o contrato já nasce autorizado com o token do formulário do Mercado Pago (sem
+     * redirecionar). O cliente vai para a página de retorno, que acompanha a confirmação; o acesso continua sendo
+     * liberado só pelo pagamento confirmado (webhook ou sincronização).
+     */
+    private CheckoutDTO abrirCheckout(Intencao i, String emailPagador, String tokenCartao) {
         String retorno = properties.getRetornoUrlEfetiva() + "?ref=" + i.referencia();
         try {
             if (i.modalidade() == ModalidadeAssinatura.CARTAO_RECORRENTE) {
                 GatewayPagamento.Contrato contrato = gateway.criarContratoRecorrente(new GatewayPagamento.NovoContrato(
                         i.referencia(), "Arena Match PRO mensal", emailPagador, i.valor(), "BRL", i.inicioRecorrencia(),
-                        retorno, properties.getNotificationUrlEfetiva()));
+                        retorno, properties.getNotificationUrlEfetiva(), tokenCartao));
+                // Depois do cartão, a navegação é interna (endereço relativo, como no simulado). O back_url enviado
+                // ao Mercado Pago, obrigatório e público (https), nem chega a ser visitado num contrato autorizado.
+                String acompanhamento = retornoInterno(i.referencia());
                 transactionTemplate.executeWithoutResult(s -> assinaturaRepository.findById(i.assinaturaId()).ifPresent(a -> {
                     a.setContratoExterno(contrato.id());
-                    a.setCheckoutUrl(contrato.checkoutUrl());
+                    a.setCheckoutUrl(acompanhamento);
                     assinaturaRepository.save(a);
                 }));
-                return new CheckoutDTO(contrato.checkoutUrl(), i.referencia());
+                // A 1ª mensalidade é cobrada na hora: sincroniza já para o PRO aparecer sem esperar o webhook.
+                try {
+                    processamento.sincronizarAssinatura(i.assinaturaId(), OrigemHistorico.RECONCILIACAO);
+                } catch (GatewayPagamento.IndisponivelException | GatewayPagamento.RecusouException e) {
+                    LOG.info("Sincronizacao apos o cartao ficou para o webhook (assinatura {}): {}", i.assinaturaId(),
+                            e.getMessage());
+                }
+                return new CheckoutDTO(acompanhamento, i.referencia());
             }
             GatewayPagamento.Checkout checkout = gateway.criarCheckoutAvulso(new GatewayPagamento.NovoCheckout(
                     i.referenciaCobranca(), "Arena Match PRO - 30 dias", i.valor(), "BRL", true, i.expiraEm(), retorno,
@@ -239,7 +273,11 @@ public class ContratacaoAssinaturaService {
             });
             return new CheckoutDTO(checkout.url(), i.referencia());
         } catch (GatewayPagamento.RecusouException e) {
-            LOG.info("Gateway recusou a criacao do checkout da assinatura {}: {}", i.assinaturaId(), e.getMessage());
+            // Só o domínio do e-mail (nunca o endereço), para entender recusas por e-mail de conta.
+            String dominio = emailPagador != null && emailPagador.contains("@")
+                    ? emailPagador.substring(emailPagador.indexOf('@') + 1) : "-";
+            LOG.info("Gateway recusou a criacao do checkout da assinatura {} (dominio do e-mail: {}): {}",
+                    i.assinaturaId(), dominio, e.getMessage());
             transactionTemplate.executeWithoutResult(s -> assinaturaRepository.findById(i.assinaturaId()).ifPresent(a -> {
                 usuarioRepository.travarPorId(a.getUsuarioId());
                 processamento.expirar(a, OrigemHistorico.USUARIO);
@@ -250,7 +288,7 @@ public class ContratacaoAssinaturaService {
                         });
             }));
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, i.modalidade() == ModalidadeAssinatura.CARTAO_RECORRENTE
-                    ? "Não foi possível abrir o pagamento. Confira se o e-mail é o da sua conta do Mercado Pago e tente de novo."
+                    ? MENSAGEM_CARTAO_RECUSADO
                     : "Não foi possível abrir o pagamento. Tente de novo em instantes.");
         } catch (GatewayPagamento.IndisponivelException e) {
             LOG.warn("Gateway indisponivel ao criar o checkout da assinatura {}: {}", i.assinaturaId(), e.getMessage());
@@ -267,6 +305,29 @@ public class ContratacaoAssinaturaService {
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
                     "O Mercado Pago não respondeu. Tente novamente em instantes.");
         }
+    }
+
+    /** Página que acompanha a confirmação do pagamento, relativa ao próprio site. */
+    private static String retornoInterno(String referencia) {
+        return "assinatura-retorno.xhtml?ref=" + referencia;
+    }
+
+    /**
+     * Cartão já enviado ao Mercado Pago (ARENA-122): o contrato existe e nasceu autorizado, então não se cria outro
+     * enquanto a contratação está no prazo. Vencido o prazo sem pagamento, segue a expiração comum.
+     */
+    private static boolean cartaoJaEnviado(Assinatura p, LocalDateTime agora) {
+        return p.isCartao() && p.getContratoExterno() != null
+                && p.getCheckoutExpiraEm() != null && p.getCheckoutExpiraEm().isAfter(agora);
+    }
+
+    /**
+     * Cartão a caminho do Mercado Pago (outro clique ou aparelho, ou timeout à espera da conciliação): criar outro
+     * contrato poderia cobrar duas vezes.
+     */
+    private static boolean cartaoEmEnvio(Assinatura p, LocalDateTime agora) {
+        return p.isCartao() && p.getContratoExterno() == null && p.getCheckoutUrl() == null
+                && p.getCheckoutExpiraEm() != null && p.getCheckoutExpiraEm().isAfter(agora);
     }
 
     /** CPF obrigatório para contratar (tomador da nota fiscal), validado mesmo com a validação do cadastro desligada. */

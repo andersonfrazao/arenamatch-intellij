@@ -29,6 +29,8 @@
                 <ui:fragment rendered="#{assinaturaRetornoBean.situacao eq 'CONFIRMADO'}">
                     <i class="fas fa-circle-check assinatura-retorno-icone assinatura-retorno-icone--ok" aria-hidden="true"></i>
                     <h2 class="assinatura-titulo">Pagamento confirmado!</h2>
+                    <!-- ARENA-122: o topo e o menu foram desenhados com o plano antigo; uma recarga mostra o PRO. -->
+                    <h:outputScript rendered="#{assinaturaRetornoBean.recarregarTopo}">window.location.replace(window.location.href);</h:outputScript>
                     <p class="assinatura-descricao">Seus recursos PRO estão liberados#{empty assinaturaRetornoBean.acessoAte ? '' : ' até '.concat(assinaturaRetornoBean.acessoAte)}.
                         Você vai receber a confirmação por e-mail.</p>
                     <div class="am-actions am-actions--inline">

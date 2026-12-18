@@ -121,6 +121,9 @@ public class AssinaturaConsultaService {
         dto.setEmailSugerido(u.getEmail());
         dto.setVersaoTermos(properties.getVersaoTermos());
         dto.setSimulador(properties.isGatewaySimulado());
+        if (!properties.isGatewaySimulado()) {
+            dto.setChavePublicaCartao(properties.getMercadopago().getPublicKey());
+        }
         ofertaRepository.findFirstByPlanoAndPeriodicidadeAndDisponivelVendaTrue(PlanoAssinatura.PRO, Periodicidade.MENSAL)
                 .ifPresent(o -> dto.setValorMensal(o.getValor()));
 

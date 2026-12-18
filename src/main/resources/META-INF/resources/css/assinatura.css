@@ -153,6 +153,19 @@
     margin-top: 2px;
 }
 
+/* ARENA-122: formulário de cartão do Mercado Pago (Card Payment Brick) dentro da tela. A altura mínima evita
+   o salto enquanto o formulário carrega. */
+.assinatura-cartao {
+    min-width: 0;
+    min-height: 18rem;
+}
+
+.assinatura-cartao-simulado {
+    padding: var(--am-space-3);
+    border: 1px dashed var(--am-color-border);
+    border-radius: var(--am-radius-md);
+}
+
 .assinatura-aceite a,
 .assinatura-link {
     color: var(--am-color-accent-soft);

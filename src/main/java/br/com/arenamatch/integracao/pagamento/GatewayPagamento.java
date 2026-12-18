@@ -58,8 +58,17 @@ public interface GatewayPagamento {
     record Checkout(String id, String url, LocalDateTime expiraEm) {
     }
 
+    /**
+     * Contrato novo. Com {@code tokenCartao} (ARENA-122), o contrato nasce autorizado com o cartão digitado no
+     * formulário do Mercado Pago, sem redirecionar o cliente. O token é de uso único e fica fora do toString.
+     */
     record NovoContrato(String referencia, String descricao, String emailPagador, BigDecimal valor, String moeda,
-                        LocalDateTime inicioEm, String urlRetorno, String urlNotificacao) {
+                        LocalDateTime inicioEm, String urlRetorno, String urlNotificacao, String tokenCartao) {
+        @Override
+        public String toString() {
+            return "NovoContrato[referencia=" + referencia + ", valor=" + valor + ", inicioEm=" + inicioEm
+                    + ", comCartao=" + (tokenCartao != null) + "]";
+        }
     }
 
     record NovoCheckout(String referencia, String descricao, BigDecimal valor, String moeda, boolean somentePix,
