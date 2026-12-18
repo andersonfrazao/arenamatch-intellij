@@ -599,6 +599,7 @@ summary,
 .am-chip--warning { color: var(--am-color-warning-text); background: var(--am-color-warning-bg); border-color: var(--am-color-warning-border); }
 .am-chip--danger  { color: var(--am-color-danger-text);  background: var(--am-color-danger-bg);  border-color: var(--am-color-danger-border); }
 .am-chip--info    { color: var(--am-color-info-text);    background: var(--am-color-info-bg);    border-color: var(--am-color-info-border); }
+.am-chip--neutro  { color: var(--am-color-text-muted);  background: var(--am-color-surface-sunken); border-color: var(--am-color-border); }
 
 /* --- Área de toque para links, ícones e controles próprios --- */
 .am-touch {

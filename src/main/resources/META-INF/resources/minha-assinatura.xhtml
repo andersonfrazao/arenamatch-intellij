@@ -1,0 +1,194 @@
+<ui:composition xmlns="http://www.w3.org/1999/xhtml"
+                xmlns:h="http://xmlns.jcp.org/jsf/html"
+                xmlns:f="http://xmlns.jcp.org/jsf/core"
+                xmlns:ui="http://xmlns.jcp.org/jsf/facelets"
+                xmlns:p="http://primefaces.org/ui"
+                xmlns:pt="http://xmlns.jcp.org/jsf/passthrough"
+                template="/WEB-INF/template/layout.xhtml">
+
+    <ui:define name="tituloPagina">Minha assinatura</ui:define>
+    <ui:define name="subtituloPagina">Plano e pagamentos</ui:define>
+
+    <ui:define name="conteudo">
+        <!-- ARENA-114/116/110: estilos em css/assinatura.css (prefixo assinatura-). O que pode ser feito vem
+             decidido da API (/api/assinaturas/minha); a tela só mostra. Mensagens no growl desta página. -->
+        <h:outputStylesheet library="css" name="assinatura.css"/>
+
+        <h:form id="formAssinatura" styleClass="assinatura">
+            <p:growl id="msgs" showDetail="true" life="7000"/>
+
+            <h:panelGroup id="conteudo" layout="block" styleClass="am-stack assinatura-conteudo">
+
+                <ui:fragment rendered="#{minhaAssinaturaBean.erroCarregamento}">
+                    <div class="am-alert am-alert--danger" role="alert">
+                        <i class="fas fa-triangle-exclamation" aria-hidden="true"></i>
+                        <div class="am-stack">
+                            <span>Não foi possível carregar a sua assinatura.</span>
+                            <div class="am-actions am-actions--inline">
+                                <p:commandButton value="Tentar novamente" icon="fas fa-rotate-right" action="#{minhaAssinaturaBean.carregar}"
+                                                 process="@this" update="conteudo msgs" styleClass="ui-button-outlined"/>
+                            </div>
+                        </div>
+                    </div>
+                </ui:fragment>
+
+                <ui:fragment rendered="#{not minhaAssinaturaBean.erroCarregamento and minhaAssinaturaBean.assinatura ne null}">
+                    <ui:param name="a" value="#{minhaAssinaturaBean.assinatura}"/>
+
+                    <ui:fragment rendered="#{a.simulador}">
+                        <div class="am-alert am-alert--warning" role="note">
+                            <i class="fas fa-flask" aria-hidden="true"></i>
+                            <span>Ambiente de teste: os pagamentos são simulados e nenhum valor é cobrado.</span>
+                        </div>
+                    </ui:fragment>
+
+                    <!-- ================= SITUAÇÃO ================= -->
+                    <section class="am-card assinatura-situacao" aria-labelledby="assinaturaPlanoTitulo">
+                        <div class="assinatura-situacao-topo">
+                            <div class="min-w-0">
+                                <span class="assinatura-rotulo">Seu plano</span>
+                                <h2 id="assinaturaPlanoTitulo" class="assinatura-plano">#{minhaAssinaturaBean.tituloPlano}</h2>
+                            </div>
+                            <ui:fragment rendered="#{minhaAssinaturaBean.rotuloEstado ne null}">
+                                <span class="am-chip #{minhaAssinaturaBean.classeEstado}">#{minhaAssinaturaBean.rotuloEstado}</span>
+                            </ui:fragment>
+                        </div>
+                        <p class="assinatura-descricao">#{minhaAssinaturaBean.descricaoAcesso}</p>
+
+                        <ui:fragment rendered="#{minhaAssinaturaBean.temAssinatura}">
+                            <dl class="assinatura-dados">
+                                <div><dt>Pagamento</dt><dd>#{minhaAssinaturaBean.rotuloModalidade}</dd></div>
+                                <div><dt>Valor</dt><dd>R$ #{minhaAssinaturaBean.moeda(a.valorMensal)}</dd></div>
+                                <div><dt>Pago até</dt><dd>#{minhaAssinaturaBean.fim(a.pagoAte)}</dd></div>
+                                <ui:fragment rendered="#{a.proximaCobrancaEm ne null and a.modalidade eq 'CARTAO_RECORRENTE'}">
+                                    <div><dt>Próxima cobrança</dt><dd>#{minhaAssinaturaBean.data(a.proximaCobrancaEm)}</dd></div>
+                                </ui:fragment>
+                                <ui:fragment rendered="#{a.toleranciaAte ne null}">
+                                    <div><dt>Regularizar até</dt><dd>#{minhaAssinaturaBean.fim(a.toleranciaAte)}</dd></div>
+                                </ui:fragment>
+                            </dl>
+                        </ui:fragment>
+
+                        <ui:fragment rendered="#{a.estado eq 'EM_ATRASO' and a.modalidade eq 'CARTAO_RECORRENTE'}">
+                            <div class="am-alert am-alert--warning" role="status">
+                                <i class="fas fa-credit-card" aria-hidden="true"></i>
+                                <span>O cartão não foi aprovado. Atualize o cartão na sua conta do Mercado Pago, em
+                                    <strong>Assinaturas</strong>; o Mercado Pago tenta a cobrança de novo nos próximos dias.</span>
+                            </div>
+                        </ui:fragment>
+
+                        <div class="am-actions assinatura-acoes">
+                            <ui:fragment rendered="#{a.podeRetomarCheckout}">
+                                <p:commandButton value="Continuar pagamento" icon="fas fa-arrow-right" action="#{minhaAssinaturaBean.continuarPagamento}"
+                                                 process="@this" update="msgs"/>
+                            </ui:fragment>
+                            <ui:fragment rendered="#{a.podePagarProximoPeriodo}">
+                                <p:commandButton value="Pagar próximo período (Pix)" icon="fas fa-qrcode" action="#{minhaAssinaturaBean.pagarProximoPeriodo}"
+                                                 process="@this" update="msgs" styleClass="ui-button-success"/>
+                            </ui:fragment>
+                    </section>
+
+                    <!-- ================= ASSINAR ================= -->
+                    <ui:fragment rendered="#{a.podeAssinar}">
+                        <section class="am-card am-card--accent assinatura-oferta" aria-labelledby="assinaturaOfertaTitulo">
+                            <h2 id="assinaturaOfertaTitulo" class="assinatura-titulo">
+                                <i class="fas fa-star" aria-hidden="true"></i>
+                                Assinar o PRO
+                            </h2>
+                            <p class="assinatura-preco"><strong>R$ #{minhaAssinaturaBean.moeda(a.valorMensal)}</strong> por mês</p>
+                            <ul class="assinatura-beneficios">
+                                <li><i class="fas fa-check" aria-hidden="true"></i> Ranking, Meu Scout e histórico de confrontos</li>
+                                <li><i class="fas fa-check" aria-hidden="true"></i> Busca de adversários sem limite de distância</li>
+                                <li><i class="fas fa-check" aria-hidden="true"></i> Desafios sem intervalo mínimo</li>
+                            </ul>
+
+                            <h:panelGroup id="painelContratacao" layout="block" styleClass="am-stack">
+                                <ui:fragment rendered="#{not a.podeReativar}">
+                                    <div class="am-field">
+                                        <p:outputLabel for="modalidade" value="Como você quer pagar?" styleClass="am-field-label"/>
+                                        <p:selectOneRadio id="modalidade" value="#{minhaAssinaturaBean.modalidade}" layout="pageDirection"
+                                                          styleClass="assinatura-modalidades">
+                                            <f:selectItem itemValue="CARTAO_RECORRENTE" itemLabel="Cartão de crédito — renova sozinho todo mês"/>
+                                            <f:selectItem itemValue="PIX_MENSAL" itemLabel="Pix — paga 30 dias por vez, sem renovação automática"/>
+                                            <p:ajax process="@this" update="painelContratacao"/>
+                                        </p:selectOneRadio>
+                                    </div>
+                                </ui:fragment>
+
+                                <ui:fragment rendered="#{not a.cpfCadastrado}">
+                                    <div class="am-field">
+                                        <p:outputLabel for="cpf" value="CPF (para a nota fiscal)" styleClass="am-field-label"/>
+                                        <p:inputMask id="cpf" value="#{minhaAssinaturaBean.cpf}" mask="999.999.999-99"
+                                                     pt:inputmode="numeric" pt:autocomplete="off"/>
+                                    </div>
+                                </ui:fragment>
+
+                                <ui:fragment rendered="#{minhaAssinaturaBean.cartaoSelecionado}">
+                                    <div class="am-field">
+                                        <p:outputLabel for="emailPagador" value="E-mail da sua conta do Mercado Pago" styleClass="am-field-label"/>
+                                        <p:inputText id="emailPagador" value="#{minhaAssinaturaBean.emailPagador}" maxlength="150"
+                                                     pt:type="email" pt:autocomplete="email" pt:aria-describedby="assinaturaEmailAjuda"/>
+                                        <span id="assinaturaEmailAjuda" class="am-field-hint">Precisa ser o mesmo e-mail com que você entra
+                                            no Mercado Pago. Ele não fica guardado no Arena Match.</span>
+                                    </div>
+                                </ui:fragment>
+
+                                <div class="assinatura-aceite">
+                                    <p:selectBooleanCheckbox id="aceite" value="#{minhaAssinaturaBean.aceiteTermos}"
+                                                             pt:aria-describedby="assinaturaAceiteTexto"/>
+                                    <span id="assinaturaAceiteTexto">Li e aceito os
+                                        <a href="privacidade.xhtml" target="_blank" rel="noopener">Termos de Uso e a Política de Privacidade</a>,
+                                        incluindo renovação, cancelamento e o direito de desistir em 7 dias.</span>
+                                </div>
+
+                                <div class="am-actions am-actions--end">
+                                    <p:commandButton value="Continuar para o pagamento" icon="fas fa-lock" rendered="#{not a.podeReativar}"
+                                                     action="#{minhaAssinaturaBean.assinar}"
+                                                     process="painelContratacao" update="painelContratacao msgs"
+                                                     styleClass="ui-button-success font-bold"/>
+                                </div>
+                                <p class="assinatura-ajuda"><i class="fas fa-shield-halved" aria-hidden="true"></i>
+                                    O pagamento é feito no Mercado Pago. O Arena Match não recebe os dados do seu cartão.</p>
+                            </h:panelGroup>
+                        </section>
+                    </ui:fragment>
+
+                    <ui:fragment rendered="#{not a.vendaDisponivel and not minhaAssinaturaBean.temAssinatura and a.origemAcesso ne 'PAGAMENTO'}">
+                        <div class="am-alert" role="note">
+                            <i class="fas fa-circle-info" aria-hidden="true"></i>
+                            <span>A assinatura do plano PRO ainda não está aberta. Enquanto isso, você continua com o plano atual.</span>
+                        </div>
+                    </ui:fragment>
+
+                    <!-- ================= PAGAMENTOS ================= -->
+                    <section class="am-card assinatura-secao" aria-labelledby="assinaturaCobrancasTitulo">
+                        <h2 id="assinaturaCobrancasTitulo" class="assinatura-titulo">
+                            <i class="fas fa-receipt" aria-hidden="true"></i> Pagamentos
+                        </h2>
+                        <ui:fragment rendered="#{empty minhaAssinaturaBean.cobrancas}">
+                            <div class="am-empty">
+                                <i class="fas fa-receipt" aria-hidden="true"></i>
+                                <span>Nenhum pagamento ainda.</span>
+                            </div>
+                        </ui:fragment>
+                        <ul class="assinatura-lista">
+                            <ui:repeat value="#{minhaAssinaturaBean.cobrancas}" var="c">
+                                <li class="assinatura-item">
+                                    <div class="min-w-0">
+                                        <strong class="assinatura-item-titulo">
+                                            #{c.fimPeriodo ne null ? minhaAssinaturaBean.data(c.inicioPeriodo).concat(' a ').concat(minhaAssinaturaBean.fim(c.fimPeriodo)) : 'Período a confirmar'}
+                                        </strong>
+                                        <span class="assinatura-meta">R$ #{minhaAssinaturaBean.moeda(c.valor)}
+                                            #{c.aprovadoEm ne null ? ' · pago em '.concat(minhaAssinaturaBean.data(c.aprovadoEm)) : ''}
+                                            #{empty c.devolucao ? '' : ' · '.concat(c.devolucao)}</span>
+                                    </div>
+                                    <span class="am-chip #{minhaAssinaturaBean.classeCobranca(c)}">#{minhaAssinaturaBean.rotuloCobranca(c)}</span>
+                                </li>
+                            </ui:repeat>
+                        </ul>
+                    </section>
+                </ui:fragment>
+            </h:panelGroup>
+        </h:form>
+    </ui:define>
+</ui:composition>
