@@ -1,0 +1,387 @@
+package br.com.arenamatch.service;
+
+import br.com.arenamatch.config.PagamentoProperties;
+import br.com.arenamatch.dto.CheckoutDTO;
+import br.com.arenamatch.dto.ContratacaoDTO;
+import br.com.arenamatch.dto.SituacaoCheckoutDTO;
+import br.com.arenamatch.entity.Assinatura;
+import br.com.arenamatch.entity.Cobranca;
+import br.com.arenamatch.entity.PlanoOferta;
+import br.com.arenamatch.entity.Usuario;
+import br.com.arenamatch.enums.AcaoHistoricoAssinatura;
+import br.com.arenamatch.enums.EstadoAssinatura;
+import br.com.arenamatch.enums.EstadoCobranca;
+import br.com.arenamatch.enums.EstadoPagamento;
+import br.com.arenamatch.enums.ModalidadeAssinatura;
+import br.com.arenamatch.enums.OrigemAssinatura;
+import br.com.arenamatch.enums.OrigemHistorico;
+import br.com.arenamatch.enums.Periodicidade;
+import br.com.arenamatch.enums.PlanoAssinatura;
+import br.com.arenamatch.enums.TipoCobranca;
+import br.com.arenamatch.enums.TipoOperacaoPendente;
+import br.com.arenamatch.integracao.pagamento.GatewayPagamento;
+import br.com.arenamatch.repository.AssinaturaRepository;
+import br.com.arenamatch.repository.CobrancaRepository;
+import br.com.arenamatch.repository.PagamentoRepository;
+import br.com.arenamatch.repository.PlanoOfertaRepository;
+import br.com.arenamatch.repository.UsuarioRepository;
+import java.time.Clock;
+import java.time.LocalDateTime;
+import java.util.Optional;
+import java.util.UUID;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.support.TransactionTemplate;
+import org.springframework.web.server.ResponseStatusException;
+
+/**
+ * Contratação do PRO mensal (ARENA-113 cartão, ARENA-116 Pix), retorno do checkout e pagamento do próximo período.
+ * A intenção é gravada antes da chamada externa (T1), o gateway é chamado fora da transação e o link é gravado
+ * depois (T2). Duplo clique ou segundo aparelho devolve o mesmo link.
+ */
+@Service
+public class ContratacaoAssinaturaService {
+
+    private static final Logger LOG = LoggerFactory.getLogger(ContratacaoAssinaturaService.class);
+    private static final long SEGUNDOS_ENTRE_SINCRONIZACOES = 5;
+
+    private final GatewayPagamento gateway;
+    private final AssinaturaRepository assinaturaRepository;
+    private final CobrancaRepository cobrancaRepository;
+    private final PagamentoRepository pagamentoRepository;
+    private final PlanoOfertaRepository ofertaRepository;
+    private final UsuarioRepository usuarioRepository;
+    private final UsuarioAutenticadoService usuarioAutenticado;
+    private final ProcessamentoPagamentoService processamento;
+    private final HistoricoAssinaturaService historicoService;
+    private final OperacaoPendenteService operacaoService;
+    private final ParametroSistemaService parametroService;
+    private final CpfValidator cpfValidator;
+    private final PagamentoProperties properties;
+    private final TransactionTemplate transactionTemplate;
+    private final Clock clock;
+
+    public ContratacaoAssinaturaService(GatewayPagamento gateway, AssinaturaRepository assinaturaRepository,
+                                        CobrancaRepository cobrancaRepository, PagamentoRepository pagamentoRepository,
+                                        PlanoOfertaRepository ofertaRepository, UsuarioRepository usuarioRepository,
+                                        UsuarioAutenticadoService usuarioAutenticado,
+                                        ProcessamentoPagamentoService processamento,
+                                        HistoricoAssinaturaService historicoService,
+                                        OperacaoPendenteService operacaoService, ParametroSistemaService parametroService,
+                                        CpfValidator cpfValidator, PagamentoProperties properties,
+                                        TransactionTemplate transactionTemplate, Clock clock) {
+        this.gateway = gateway;
+        this.assinaturaRepository = assinaturaRepository;
+        this.cobrancaRepository = cobrancaRepository;
+        this.pagamentoRepository = pagamentoRepository;
+        this.ofertaRepository = ofertaRepository;
+        this.usuarioRepository = usuarioRepository;
+        this.usuarioAutenticado = usuarioAutenticado;
+        this.processamento = processamento;
+        this.historicoService = historicoService;
+        this.operacaoService = operacaoService;
+        this.parametroService = parametroService;
+        this.cpfValidator = cpfValidator;
+        this.properties = properties;
+        this.transactionTemplate = transactionTemplate;
+        this.clock = clock;
+    }
+
+    /** Resultado da T1: ou um link já existente, ou a intenção gravada para chamar o gateway. */
+    private record Intencao(CheckoutDTO existente, Long assinaturaId, Long cobrancaId, ModalidadeAssinatura modalidade,
+                            String referencia, String referenciaCobranca, LocalDateTime inicioRecorrencia,
+                            LocalDateTime expiraEm, java.math.BigDecimal valor) {
+    }
+
+    /** POST /api/assinaturas. Também é a reativação do cartão (origem REATIVACAO, 1ª cobrança em pago_ate). */
+    public CheckoutDTO contratar(ContratacaoDTO dto) {
+        Usuario usuario = usuarioAutenticado.exigirUsuario();
+        ModalidadeAssinatura modalidade = dto.getModalidade() != null ? dto.getModalidade() : ModalidadeAssinatura.CARTAO_RECORRENTE;
+        if (modalidade == ModalidadeAssinatura.ANUAL) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "O plano anual ainda não está disponível.");
+        }
+        Optional<Assinatura> agendada = assinaturaRepository.findFirstByUsuarioIdAndEstado(usuario.getId(),
+                EstadoAssinatura.CANCELAMENTO_AGENDADO);
+        // Desligar a venda não impede quem já assina de reativar.
+        if (!properties.isVendaDisponivelPara(usuario.getEmail()) && agendada.isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "A assinatura do PRO ainda não está disponível.");
+        }
+        if (!dto.isAceiteTermos()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Para assinar, aceite os termos de uso e a política de privacidade.");
+        }
+        String emailPagador = dto.getEmailPagador() != null && !dto.getEmailPagador().isBlank()
+                ? dto.getEmailPagador().trim() : usuario.getEmail();
+        if (modalidade == ModalidadeAssinatura.CARTAO_RECORRENTE && !emailPagador.matches("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$")) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Informe o e-mail da sua conta do Mercado Pago.");
+        }
+
+        Intencao intencao = transactionTemplate.execute(status -> registrarIntencao(usuario.getId(), modalidade, dto));
+        if (intencao.existente() != null) {
+            return intencao.existente();
+        }
+        return abrirCheckout(intencao, emailPagador);
+    }
+
+    private Intencao registrarIntencao(Long usuarioId, ModalidadeAssinatura modalidade, ContratacaoDTO dto) {
+        Usuario usuario = usuarioRepository.travarPorId(usuarioId).orElseThrow();
+        garantirCpf(usuario, dto.getCpf());
+        LocalDateTime agora = agora();
+
+        Optional<Assinatura> pendente = assinaturaRepository.findFirstByUsuarioIdAndEstado(usuarioId, EstadoAssinatura.PENDENTE);
+        if (pendente.isPresent()) {
+            Assinatura p = pendente.get();
+            boolean linkValido = p.getCheckoutUrl() != null && p.getCheckoutExpiraEm() != null
+                    && p.getCheckoutExpiraEm().isAfter(agora);
+            if (linkValido && p.getModalidade() == modalidade) {
+                return new Intencao(new CheckoutDTO(p.getCheckoutUrl(), p.getReferencia().toString()),
+                        null, null, null, null, null, null, null, null);
+            }
+            // Outra modalidade ou link vencido: a contratação anterior expira (o contrato pendente é cancelado depois).
+            processamento.expirar(p, OrigemHistorico.USUARIO);
+            if (p.isCartao() && p.getContratoExterno() != null) {
+                operacaoService.enfileirar(TipoOperacaoPendente.EXPIRAR_CHECKOUT, "EXPIRAR:assinatura:" + p.getId(),
+                        OperacaoPendenteService.Refs.de().usuario(usuarioId).assinatura(p.getId()));
+            }
+            assinaturaRepository.flush();
+        }
+
+        Optional<Assinatura> vigente = assinaturaRepository.findFirstByUsuarioIdAndEstadoIn(usuarioId, EstadoAssinatura.VIGENTES);
+        OrigemAssinatura origem = OrigemAssinatura.NOVA;
+        LocalDateTime inicioRecorrencia = null;
+        if (vigente.isPresent()) {
+            Assinatura v = vigente.get();
+            if (v.getEstado() != EstadoAssinatura.CANCELAMENTO_AGENDADO) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT, "Você já tem uma assinatura PRO ativa.");
+            }
+            origem = OrigemAssinatura.REATIVACAO;
+            if (modalidade == ModalidadeAssinatura.CARTAO_RECORRENTE && v.getPagoAte() != null && v.getPagoAte().isAfter(agora)) {
+                inicioRecorrencia = v.getPagoAte();
+            }
+        }
+
+        PlanoOferta oferta = ofertaRepository.findFirstByPlanoAndPeriodicidadeAndDisponivelVendaTrue(PlanoAssinatura.PRO,
+                Periodicidade.MENSAL).orElseThrow(() -> new ResponseStatusException(HttpStatus.CONFLICT,
+                "Nenhuma oferta do PRO mensal está à venda."));
+
+        Assinatura a = new Assinatura();
+        a.setUsuarioId(usuarioId);
+        a.setOfertaId(oferta.getId());
+        a.setModalidade(modalidade);
+        a.setOrigem(origem);
+        a.setEstado(EstadoAssinatura.PENDENTE);
+        a.setReferencia(UUID.randomUUID());
+        a.setContaRecebedora(gateway.contaRecebedora());
+        a.setAmbiente(gateway.ambiente());
+        a.setAceiteTermosEm(agora);
+        a.setVersaoTermos(dto.getVersaoTermos() != null && !dto.getVersaoTermos().isBlank()
+                ? dto.getVersaoTermos() : properties.getVersaoTermos());
+        a.setCheckoutExpiraEm(agora.plusHours(parametroService.buscarHorasExpiracaoCheckout()));
+        a = assinaturaRepository.save(a);
+
+        Cobranca c = new Cobranca();
+        c.setAssinaturaId(a.getId());
+        c.setOfertaId(oferta.getId());
+        c.setReferencia(UUID.randomUUID());
+        c.setTipo(TipoCobranca.CICLO);
+        c.setSequencia(1);
+        c.setValor(oferta.getValor());
+        c.setMoeda(oferta.getMoeda());
+        c.setEstado(EstadoCobranca.ABERTA);
+        c.setVenceEm(agora);
+        c = cobrancaRepository.save(c);
+
+        Assinatura salva = a;
+        Cobranca cobranca = c;
+        OrigemAssinatura origemFinal = origem;
+        historicoService.registrar(usuarioId, AcaoHistoricoAssinatura.CONTRATACAO_INICIADA, OrigemHistorico.USUARIO, h -> {
+            h.setAssinaturaId(salva.getId());
+            h.setCobrancaId(cobranca.getId());
+            h.setEstadoNovo(EstadoAssinatura.PENDENTE.name());
+            h.setMotivo(modalidade.name() + " / " + origemFinal.name());
+        });
+        return new Intencao(null, salva.getId(), cobranca.getId(), modalidade, salva.getReferencia().toString(),
+                cobranca.getReferencia().toString(), inicioRecorrencia, salva.getCheckoutExpiraEm(), oferta.getValor());
+    }
+
+    private CheckoutDTO abrirCheckout(Intencao i, String emailPagador) {
+        String retorno = properties.getRetornoUrlEfetiva() + "?ref=" + i.referencia();
+        try {
+            if (i.modalidade() == ModalidadeAssinatura.CARTAO_RECORRENTE) {
+                GatewayPagamento.Contrato contrato = gateway.criarContratoRecorrente(new GatewayPagamento.NovoContrato(
+                        i.referencia(), "Arena Match PRO mensal", emailPagador, i.valor(), "BRL", i.inicioRecorrencia(),
+                        retorno, properties.getNotificationUrlEfetiva()));
+                transactionTemplate.executeWithoutResult(s -> assinaturaRepository.findById(i.assinaturaId()).ifPresent(a -> {
+                    a.setContratoExterno(contrato.id());
+                    a.setCheckoutUrl(contrato.checkoutUrl());
+                    assinaturaRepository.save(a);
+                }));
+                return new CheckoutDTO(contrato.checkoutUrl(), i.referencia());
+            }
+            GatewayPagamento.Checkout checkout = gateway.criarCheckoutAvulso(new GatewayPagamento.NovoCheckout(
+                    i.referenciaCobranca(), "Arena Match PRO - 30 dias", i.valor(), "BRL", true, i.expiraEm(), retorno,
+                    properties.getNotificationUrlEfetiva()));
+            transactionTemplate.executeWithoutResult(s -> {
+                cobrancaRepository.findById(i.cobrancaId()).ifPresent(c -> {
+                    c.setCheckoutExterno(checkout.id());
+                    c.setCheckoutUrl(checkout.url());
+                    c.setCheckoutExpiraEm(i.expiraEm());
+                    cobrancaRepository.save(c);
+                });
+                assinaturaRepository.findById(i.assinaturaId()).ifPresent(a -> {
+                    a.setCheckoutUrl(checkout.url());
+                    assinaturaRepository.save(a);
+                });
+            });
+            return new CheckoutDTO(checkout.url(), i.referencia());
+        } catch (GatewayPagamento.RecusouException e) {
+            LOG.info("Gateway recusou a criacao do checkout da assinatura {}: {}", i.assinaturaId(), e.getMessage());
+            transactionTemplate.executeWithoutResult(s -> assinaturaRepository.findById(i.assinaturaId()).ifPresent(a -> {
+                usuarioRepository.travarPorId(a.getUsuarioId());
+                processamento.expirar(a, OrigemHistorico.USUARIO);
+                historicoService.registrar(a.getUsuarioId(), AcaoHistoricoAssinatura.CONTRATACAO_FALHOU, OrigemHistorico.USUARIO,
+                        h -> {
+                            h.setAssinaturaId(a.getId());
+                            h.setMotivo("Gateway recusou");
+                        });
+            }));
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, i.modalidade() == ModalidadeAssinatura.CARTAO_RECORRENTE
+                    ? "Não foi possível abrir o pagamento. Confira se o e-mail é o da sua conta do Mercado Pago e tente de novo."
+                    : "Não foi possível abrir o pagamento. Tente de novo em instantes.");
+        } catch (GatewayPagamento.IndisponivelException e) {
+            LOG.warn("Gateway indisponivel ao criar o checkout da assinatura {}: {}", i.assinaturaId(), e.getMessage());
+            transactionTemplate.executeWithoutResult(s -> assinaturaRepository.findById(i.assinaturaId()).ifPresent(a -> {
+                if (a.isCartao()) {
+                    // Timeout: o contrato pode ter nascido. A conciliação procura pela referência antes de desistir.
+                    operacaoService.enfileirar(TipoOperacaoPendente.CONCILIAR_CRIACAO, "CONCILIAR:assinatura:" + a.getId(),
+                            OperacaoPendenteService.Refs.de().usuario(a.getUsuarioId()).assinatura(a.getId()));
+                } else {
+                    usuarioRepository.travarPorId(a.getUsuarioId());
+                    processamento.expirar(a, OrigemHistorico.USUARIO);
+                }
+            }));
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
+                    "O Mercado Pago não respondeu. Tente novamente em instantes.");
+        }
+    }
+
+    /** CPF obrigatório para contratar (tomador da nota fiscal), validado mesmo com a validação do cadastro desligada. */
+    private void garantirCpf(Usuario usuario, String cpfInformado) {
+        if (cpfValidator.isValido(usuario.getCpf())) {
+            return;
+        }
+        String cpf = cpfInformado == null ? "" : cpfInformado.replaceAll("\\D", "");
+        if (!cpfValidator.isValido(cpf)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Informe um CPF válido para emitir a nota fiscal da assinatura.");
+        }
+        Optional<Usuario> dono = usuarioRepository.findByCpf(cpf);
+        if (dono.isPresent() && !dono.get().getId().equals(usuario.getId())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Este CPF já está cadastrado em outra conta.");
+        }
+        usuario.setCpf(cpf);
+        usuarioRepository.save(usuario);
+    }
+
+    /** GET /checkout/{referencia}/situacao: sincroniza sob demanda, no máximo a cada 5 s por assinatura. */
+    public SituacaoCheckoutDTO situacao(String referencia) {
+        Usuario usuario = usuarioAutenticado.exigirUsuario();
+        Assinatura a = localizarDoUsuario(referencia, usuario.getId());
+        if (a.getEstado() == EstadoAssinatura.PENDENTE && podeSincronizar(a)) {
+            try {
+                processamento.sincronizarAssinatura(a.getId(), OrigemHistorico.RECONCILIACAO);
+            } catch (GatewayPagamento.IndisponivelException | GatewayPagamento.RecusouException e) {
+                LOG.info("Sincronizacao sob demanda falhou para a assinatura {}: {}", a.getId(), e.getMessage());
+            }
+            a = assinaturaRepository.findById(a.getId()).orElseThrow();
+        }
+        Usuario atual = usuarioRepository.findById(usuario.getId()).orElseThrow();
+        SituacaoCheckoutDTO dto = new SituacaoCheckoutDTO();
+        dto.setAcessoAte(atual.getDataExpiracao());
+        dto.setPlanoAssinatura(atual.getPlanoAssinatura());
+        dto.setStatusPagamento(atual.getStatusPagamento());
+        dto.setSituacao(switch (a.getEstado()) {
+            case ATIVA, EM_ATRASO, CANCELAMENTO_AGENDADO -> SituacaoCheckoutDTO.CONFIRMADO;
+            case EXPIRADA -> SituacaoCheckoutDTO.EXPIRADO;
+            case PENDENTE -> recusado(a) ? SituacaoCheckoutDTO.RECUSADO : SituacaoCheckoutDTO.AGUARDANDO;
+            default -> SituacaoCheckoutDTO.EXPIRADO;
+        });
+        return dto;
+    }
+
+    private boolean podeSincronizar(Assinatura a) {
+        return a.getSincronizadaEm() == null || a.getSincronizadaEm().plusSeconds(SEGUNDOS_ENTRE_SINCRONIZACOES).isBefore(agora());
+    }
+
+    private boolean recusado(Assinatura a) {
+        return cobrancaRepository.findByAssinaturaIdAndSequencia(a.getId(), 1)
+                .map(c -> pagamentoRepository.findByCobrancaIdOrderByIdAsc(c.getId()))
+                .filter(lista -> !lista.isEmpty())
+                .map(lista -> lista.stream().allMatch(p -> p.getEstado() == EstadoPagamento.RECUSADO
+                        || p.getEstado() == EstadoPagamento.CANCELADO))
+                .orElse(false);
+    }
+
+    /** POST /minha/proximo-periodo (Pix): gera o link na hora, então nunca há link vencido no e-mail. */
+    public CheckoutDTO pagarProximoPeriodo() {
+        Usuario usuario = usuarioAutenticado.exigirUsuario();
+        record Alvo(CheckoutDTO existente, Long assinaturaId, Long cobrancaId, String referencia, String referenciaCobranca,
+                    LocalDateTime expiraEm, java.math.BigDecimal valor) {
+        }
+        Alvo alvo = transactionTemplate.execute(status -> {
+            usuarioRepository.travarPorId(usuario.getId());
+            Assinatura a = assinaturaRepository.findFirstByUsuarioIdAndEstadoIn(usuario.getId(), EstadoAssinatura.VIGENTES)
+                    .filter(x -> x.getModalidade() == ModalidadeAssinatura.PIX_MENSAL)
+                    .filter(x -> x.getEstado() != EstadoAssinatura.CANCELAMENTO_AGENDADO)
+                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.CONFLICT,
+                            "Não há assinatura no Pix para pagar o próximo período."));
+            LocalDateTime agora = agora();
+            Cobranca c = cobrancaRepository.findByAssinaturaIdAndEstadoOrderBySequenciaAsc(a.getId(), EstadoCobranca.ABERTA)
+                    .stream().filter(x -> x.getSequencia() > 1).findFirst()
+                    .orElseGet(() -> processamento.criarProximaCobranca(a));
+            if (c.getCheckoutUrl() != null && c.getCheckoutExpiraEm() != null && c.getCheckoutExpiraEm().isAfter(agora)) {
+                return new Alvo(new CheckoutDTO(c.getCheckoutUrl(), a.getReferencia().toString()), null, null, null, null, null, null);
+            }
+            return new Alvo(null, a.getId(), c.getId(), a.getReferencia().toString(), c.getReferencia().toString(),
+                    agora.plusHours(parametroService.buscarHorasExpiracaoCheckout()), c.getValor());
+        });
+        if (alvo.existente() != null) {
+            return alvo.existente();
+        }
+        try {
+            GatewayPagamento.Checkout checkout = gateway.criarCheckoutAvulso(new GatewayPagamento.NovoCheckout(
+                    alvo.referenciaCobranca(), "Arena Match PRO - 30 dias", alvo.valor(), "BRL", true, alvo.expiraEm(),
+                    properties.getRetornoUrlEfetiva() + "?ref=" + alvo.referencia(), properties.getNotificationUrlEfetiva()));
+            transactionTemplate.executeWithoutResult(s -> cobrancaRepository.findById(alvo.cobrancaId()).ifPresent(c -> {
+                c.setCheckoutExterno(checkout.id());
+                c.setCheckoutUrl(checkout.url());
+                c.setCheckoutExpiraEm(alvo.expiraEm());
+                cobrancaRepository.save(c);
+            }));
+            return new CheckoutDTO(checkout.url(), alvo.referencia());
+        } catch (GatewayPagamento.RecusouException | GatewayPagamento.IndisponivelException e) {
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
+                    "Não foi possível gerar o pagamento agora. Tente novamente em instantes.");
+        }
+    }
+
+    /** A referência pode ser a da assinatura ou a de uma cobrança; sempre do usuário do JWT. */
+    Assinatura localizarDoUsuario(String referencia, Long usuarioId) {
+        UUID ref;
+        try {
+            ref = UUID.fromString(referencia);
+        } catch (IllegalArgumentException | NullPointerException e) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Pagamento não encontrado.");
+        }
+        Optional<Assinatura> a = assinaturaRepository.findByReferencia(ref);
+        if (a.isEmpty()) {
+            a = cobrancaRepository.findByReferencia(ref).flatMap(c -> assinaturaRepository.findById(c.getAssinaturaId()));
+        }
+        return a.filter(x -> x.getUsuarioId().equals(usuarioId))
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Pagamento não encontrado."));
+    }
+
+    private LocalDateTime agora() {
+        return LocalDateTime.now(clock);
+    }
+}

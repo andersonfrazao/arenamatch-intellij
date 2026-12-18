@@ -1,0 +1,70 @@
+<ui:composition xmlns="http://www.w3.org/1999/xhtml"
+                xmlns:h="http://xmlns.jcp.org/jsf/html"
+                xmlns:f="http://xmlns.jcp.org/jsf/core"
+                xmlns:ui="http://xmlns.jcp.org/jsf/facelets"
+                xmlns:p="http://primefaces.org/ui"
+                xmlns:pt="http://xmlns.jcp.org/jsf/passthrough"
+                template="/WEB-INF/template/layout.xhtml">
+
+    <ui:define name="tituloPagina">Pagamento</ui:define>
+    <ui:define name="subtituloPagina">Confirmação da assinatura</ui:define>
+
+    <ui:define name="conteudo">
+        <!-- ARENA-113: retorno do checkout. A URL de retorno nunca libera acesso; a tela só consulta a situação
+             (a cada 3 s, por até 60 s) e o backend confere o pagamento no gateway. -->
+        <h:outputStylesheet library="css" name="assinatura.css"/>
+
+        <h:form id="formRetorno" styleClass="assinatura">
+            <p:growl id="msgs" showDetail="true" life="7000"/>
+            <p:poll interval="3" listener="#{assinaturaRetornoBean.consultar}" process="@this" update="painel msgs"
+                    stop="#{assinaturaRetornoBean.finalizado}" widgetVar="pollRetorno"/>
+
+            <h:panelGroup id="painel" layout="block" styleClass="am-card assinatura-retorno" pt:aria-live="polite">
+                <ui:fragment rendered="#{assinaturaRetornoBean.situacao eq 'AGUARDANDO' and not assinaturaRetornoBean.demorando}">
+                    <i class="fas fa-spinner fa-spin assinatura-retorno-icone" aria-hidden="true"></i>
+                    <h2 class="assinatura-titulo">Confirmando o pagamento…</h2>
+                    <p class="assinatura-descricao">Isso costuma levar alguns segundos. Pode deixar esta página aberta.</p>
+                </ui:fragment>
+
+                <ui:fragment rendered="#{assinaturaRetornoBean.situacao eq 'CONFIRMADO'}">
+                    <i class="fas fa-circle-check assinatura-retorno-icone assinatura-retorno-icone--ok" aria-hidden="true"></i>
+                    <h2 class="assinatura-titulo">Pagamento confirmado!</h2>
+                    <p class="assinatura-descricao">Seus recursos PRO estão liberados#{empty assinaturaRetornoBean.acessoAte ? '' : ' até '.concat(assinaturaRetornoBean.acessoAte)}.
+                        Você vai receber a confirmação por e-mail.</p>
+                    <div class="am-actions am-actions--inline">
+                        <p:button value="Ver minha assinatura" outcome="/minha-assinatura" icon="fas fa-star" styleClass="ui-button-success"/>
+                        <p:button value="Ir para a agenda" outcome="/minha-agenda" icon="far fa-calendar-alt" styleClass="ui-button-outlined"/>
+                    </div>
+                </ui:fragment>
+
+                <ui:fragment rendered="#{assinaturaRetornoBean.situacao eq 'RECUSADO'}">
+                    <i class="fas fa-circle-xmark assinatura-retorno-icone assinatura-retorno-icone--erro" aria-hidden="true"></i>
+                    <h2 class="assinatura-titulo">O pagamento não foi aprovado</h2>
+                    <p class="assinatura-descricao">Nenhum valor foi cobrado. Você pode tentar de novo com outro cartão ou pagar com Pix.</p>
+                    <div class="am-actions am-actions--inline">
+                        <p:button value="Tentar de novo" outcome="/minha-assinatura" icon="fas fa-rotate-right"/>
+                    </div>
+                </ui:fragment>
+
+                <ui:fragment rendered="#{assinaturaRetornoBean.situacao eq 'EXPIRADO'}">
+                    <i class="fas fa-clock assinatura-retorno-icone assinatura-retorno-icone--erro" aria-hidden="true"></i>
+                    <h2 class="assinatura-titulo">Este pagamento não está mais disponível</h2>
+                    <p class="assinatura-descricao">O link venceu ou foi substituído. Gere um novo pagamento em "Minha assinatura".</p>
+                    <div class="am-actions am-actions--inline">
+                        <p:button value="Minha assinatura" outcome="/minha-assinatura" icon="fas fa-star"/>
+                    </div>
+                </ui:fragment>
+
+                <ui:fragment rendered="#{assinaturaRetornoBean.demorando}">
+                    <i class="fas fa-hourglass-half assinatura-retorno-icone" aria-hidden="true"></i>
+                    <h2 class="assinatura-titulo">Ainda estamos confirmando</h2>
+                    <p class="assinatura-descricao">O Mercado Pago ainda não confirmou o pagamento (com Pix e alguns cartões isso
+                        pode demorar). Assim que for confirmado, o PRO é liberado e você recebe um e-mail. Não precisa pagar de novo.</p>
+                    <div class="am-actions am-actions--inline">
+                        <p:button value="Minha assinatura" outcome="/minha-assinatura" icon="fas fa-star"/>
+                    </div>
+                </ui:fragment>
+            </h:panelGroup>
+        </h:form>
+    </ui:define>
+</ui:composition>

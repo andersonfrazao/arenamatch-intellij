@@ -41,7 +41,9 @@ public class SecurityConfig {
                     "/api/cadastro/validacoes/time",
                     "/api/cadastro/validacoes/finalizacao",
                     "/api/cadastro/disponibilidades",
-                    "/api/cadastro/escudo"
+                    "/api/cadastro/escudo",
+                    // ARENA-113: webhook do Mercado Pago (validado por assinatura HMAC no Service).
+                    "/api/pagamentos/webhooks/mercadopago"
                 ).permitAll()
                 .requestMatchers(HttpMethod.GET,
                     "/api/cadastro/endereco/cep",
