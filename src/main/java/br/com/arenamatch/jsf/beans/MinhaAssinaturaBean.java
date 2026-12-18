@@ -4,6 +4,7 @@ import br.com.arenamatch.dto.CheckoutDTO;
 import br.com.arenamatch.dto.CobrancaResumoDTO;
 import br.com.arenamatch.dto.ContratacaoDTO;
 import br.com.arenamatch.dto.MinhaAssinaturaDTO;
+import br.com.arenamatch.dto.NotaFiscalResumoDTO;
 import br.com.arenamatch.enums.EstadoAssinatura;
 import br.com.arenamatch.enums.ModalidadeAssinatura;
 import br.com.arenamatch.jsf.client.AssinaturaClient;
@@ -21,6 +22,7 @@ import java.util.List;
 import java.util.Locale;
 import lombok.Getter;
 import lombok.Setter;
+import org.primefaces.model.StreamedContent;
 
 /**
  * Tela "Minha assinatura" (ARENA-114). Só apresentação: o que pode ser feito vem decidido da API (pode*), e toda
@@ -39,6 +41,7 @@ public class MinhaAssinaturaBean implements Serializable {
 
     @Getter private MinhaAssinaturaDTO assinatura;
     @Getter private List<CobrancaResumoDTO> cobrancas = new ArrayList<>();
+    @Getter private List<NotaFiscalResumoDTO> notas = new ArrayList<>();
     @Getter private boolean erroCarregamento;
 
     // formulário de contratação
@@ -56,6 +59,7 @@ public class MinhaAssinaturaBean implements Serializable {
         try {
             assinatura = assinaturaClient.minha();
             cobrancas = assinaturaClient.cobrancas();
+            notas = assinaturaClient.notasFiscais();
             erroCarregamento = false;
             if (emailPagador == null && assinatura != null) {
                 emailPagador = assinatura.getEmailSugerido();
@@ -105,6 +109,15 @@ public class MinhaAssinaturaBean implements Serializable {
             MensagemTela.redirecionar(assinaturaClient.pagarProximoPeriodo().getUrl());
         } catch (Exception e) {
             MensagemTela.erro(e, "Não foi possível gerar o pagamento.");
+        }
+    }
+
+    public StreamedContent baixarNota(Long notaId, String formato) {
+        try {
+            return MensagemTela.arquivo(assinaturaClient.documentoNota(notaId, formato));
+        } catch (Exception e) {
+            MensagemTela.erro(e, "Não foi possível baixar a nota.");
+            return null;
         }
     }
 
@@ -190,6 +203,16 @@ public class MinhaAssinaturaBean implements Serializable {
             case QUITADA -> "am-chip--success";
             case ABERTA -> "am-chip--warning";
             default -> "am-chip--danger";
+        };
+    }
+
+    public String rotuloNota(NotaFiscalResumoDTO n) {
+        return switch (n.getStatus()) {
+            case EMITIDA -> "Emitida";
+            case CANCELADA -> "Cancelada";
+            case DISPENSADA -> "Não emitida (pagamento devolvido)";
+            case AGUARDANDO_CANCELAMENTO, CANCELANDO, ERRO_CANCELAMENTO -> "Em cancelamento";
+            default -> "Em emissão";
         };
     }
 

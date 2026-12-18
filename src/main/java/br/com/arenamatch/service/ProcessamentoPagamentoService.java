@@ -73,6 +73,7 @@ public class ProcessamentoPagamentoService {
     private final ConcessaoAcessoService concessaoService;
     private final HistoricoAssinaturaService historicoService;
     private final OperacaoPendenteService operacaoService;
+    private final NotaFiscalService notaFiscalService;
     private final ParametroSistemaService parametroService;
     private final TransactionTemplate transactionTemplate;
     private final Clock clock;
@@ -84,7 +85,7 @@ public class ProcessamentoPagamentoService {
                                          PlanoOfertaRepository ofertaRepository, UsuarioRepository usuarioRepository,
                                          ConcessaoAcessoService concessaoService,
                                          HistoricoAssinaturaService historicoService,
-                                         OperacaoPendenteService operacaoService,
+                                         OperacaoPendenteService operacaoService, NotaFiscalService notaFiscalService,
                                          ParametroSistemaService parametroService,
                                          TransactionTemplate transactionTemplate, Clock clock) {
         this.gateway = gateway;
@@ -98,6 +99,7 @@ public class ProcessamentoPagamentoService {
         this.concessaoService = concessaoService;
         this.historicoService = historicoService;
         this.operacaoService = operacaoService;
+        this.notaFiscalService = notaFiscalService;
         this.parametroService = parametroService;
         this.transactionTemplate = transactionTemplate;
         this.clock = clock;
@@ -575,6 +577,8 @@ public class ProcessamentoPagamentoService {
         });
         enfileirarEmail(a.getUsuarioId(), modeloEmail, "EMAIL:" + modeloEmail + ":cobranca:" + cobranca.getId(),
                 r -> r.param("acessoAte", formatarFim(a.getPagoAte())));
+        // Ponto único da nota fiscal: registrada na mesma transação que quita a cobrança (ARENA-110).
+        notaFiscalService.registrarDevida(cobranca, pagamento, usuario, plano.name());
     }
 
     /** Troca ou reativação: a antiga vira ENCERRADA/SUBSTITUIDA e as concessões dela continuam valendo. */
@@ -616,6 +620,7 @@ public class ProcessamentoPagamentoService {
         estorno.setLiquidadoEm(agora());
         ajusteRepository.save(estorno);
         reverterCobranca(cobranca, "Estorno externo");
+        notaFiscalService.registrarDevolucao(cobranca.getId());
         historicoService.registrar(a.getUsuarioId(), AcaoHistoricoAssinatura.ESTORNO_EXTERNO, origem, h -> {
             h.setAssinaturaId(a.getId());
             h.setCobrancaId(cobranca.getId());
@@ -647,7 +652,8 @@ public class ProcessamentoPagamentoService {
         if (concluida) {
             contestacao.setLiquidadoEm(agora());
             reverterCobranca(cobranca, "Contestacao concluida");
-            }
+            notaFiscalService.registrarDevolucao(cobranca.getId());
+        }
         ajusteRepository.save(contestacao);
         historicoService.registrar(a.getUsuarioId(), AcaoHistoricoAssinatura.CONTESTACAO, origem, h -> {
             h.setAssinaturaId(a.getId());
@@ -812,6 +818,7 @@ public class ProcessamentoPagamentoService {
         if (ajuste.getTipo() == TipoAjustePagamento.DEVOLUCAO_ARREPENDIMENTO) {
             cobrancaRepository.findById(pagamento.getCobrancaId()).ifPresent(c -> {
                 reverterCobranca(c, "Arrependimento");
+                notaFiscalService.registrarDevolucao(c.getId());
             });
         }
         if (ajuste.getPedidoId() != null) {

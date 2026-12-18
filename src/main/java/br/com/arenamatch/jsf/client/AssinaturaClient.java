@@ -1,15 +1,19 @@
 package br.com.arenamatch.jsf.client;
 
+import br.com.arenamatch.dto.ArquivoDTO;
 import br.com.arenamatch.dto.CheckoutDTO;
 import br.com.arenamatch.dto.CobrancaResumoDTO;
 import br.com.arenamatch.dto.ContratacaoDTO;
 import br.com.arenamatch.dto.MinhaAssinaturaDTO;
+import br.com.arenamatch.dto.NotaFiscalResumoDTO;
 import br.com.arenamatch.dto.OfertasDTO;
 import br.com.arenamatch.dto.SimulacaoPagamentoDTO;
 import br.com.arenamatch.dto.SituacaoCheckoutDTO;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 
@@ -34,6 +38,17 @@ public class AssinaturaClient {
     public List<CobrancaResumoDTO> cobrancas() {
         CobrancaResumoDTO[] r = restClient.get().uri("/api/assinaturas/minha/cobrancas").retrieve().body(CobrancaResumoDTO[].class);
         return r != null ? Arrays.asList(r) : new ArrayList<>();
+    }
+
+    public List<NotaFiscalResumoDTO> notasFiscais() {
+        NotaFiscalResumoDTO[] r = restClient.get().uri("/api/assinaturas/minha/notas-fiscais").retrieve()
+                .body(NotaFiscalResumoDTO[].class);
+        return r != null ? Arrays.asList(r) : new ArrayList<>();
+    }
+
+    public ArquivoDTO documentoNota(Long notaId, String formato) {
+        return ClienteArquivo.baixar(restClient.get().uri("/api/assinaturas/minha/notas-fiscais/{id}/{formato}", notaId, formato)
+                .retrieve().toEntity(byte[].class));
     }
 
     public CheckoutDTO contratar(ContratacaoDTO dto) {
@@ -62,5 +77,19 @@ public class AssinaturaClient {
         CheckoutDTO r = restClient.post().uri("/api/pagamentos/simulador/{ref}", referencia).body(dto).retrieve()
                 .body(CheckoutDTO.class);
         return r != null ? r.getUrl() : null;
+    }
+
+    /** Lê nome e tipo do arquivo da resposta HTTP. */
+    static final class ClienteArquivo {
+        private ClienteArquivo() {
+        }
+
+        static ArquivoDTO baixar(ResponseEntity<byte[]> resposta) {
+            HttpHeaders h = resposta.getHeaders();
+            String nome = h.getContentDisposition() != null && h.getContentDisposition().getFilename() != null
+                    ? h.getContentDisposition().getFilename() : "arquivo";
+            String tipo = h.getContentType() != null ? h.getContentType().toString() : "application/octet-stream";
+            return new ArquivoDTO(nome, tipo, resposta.getBody());
+        }
     }
 }

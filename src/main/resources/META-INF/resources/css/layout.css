@@ -25,11 +25,6 @@ html {
     scroll-padding-bottom: var(--am-bottom-nav-space);
 }
 
-/* Painel administrativo (ARENA-121): sem barra inferior, sem espaço reservado para ela. */
-.am-layout--admin {
-    --am-bottom-nav-space: calc(var(--am-safe-bottom) + var(--am-space-6));
-}
-
 
 /* =====================================================================
    1. ESTRUTURA

@@ -3,6 +3,7 @@ package br.com.arenamatch.service;
 import br.com.arenamatch.config.PagamentoProperties;
 import br.com.arenamatch.entity.OperacaoPendente;
 import br.com.arenamatch.entity.Usuario;
+import br.com.arenamatch.integracao.nfse.EmissorNfse;
 import br.com.arenamatch.integracao.pagamento.GatewayPagamento;
 import br.com.arenamatch.repository.UsuarioRepository;
 import java.util.List;
@@ -24,16 +25,21 @@ public class ExecutorOperacoesPendentes {
 
     private final OperacaoPendenteService operacaoService;
     private final ProcessamentoPagamentoService processamento;
+    private final NotaFiscalEmissaoService emissaoService;
+    private final NotaFiscalEnvioService envioService;
     private final NotificacaoAssinaturaService notificacaoService;
     private final EmailService emailService;
     private final UsuarioRepository usuarioRepository;
     private final PagamentoProperties properties;
 
     public ExecutorOperacoesPendentes(OperacaoPendenteService operacaoService, ProcessamentoPagamentoService processamento,
+                                      NotaFiscalEmissaoService emissaoService, NotaFiscalEnvioService envioService,
                                       NotificacaoAssinaturaService notificacaoService, EmailService emailService,
                                       UsuarioRepository usuarioRepository, PagamentoProperties properties) {
         this.operacaoService = operacaoService;
         this.processamento = processamento;
+        this.emissaoService = emissaoService;
+        this.envioService = envioService;
         this.notificacaoService = notificacaoService;
         this.emailService = emailService;
         this.usuarioRepository = usuarioRepository;
@@ -57,10 +63,13 @@ public class ExecutorOperacoesPendentes {
                 case DEVOLVER_PAGAMENTO -> processamento.executarDevolucao(op.getAjusteId());
                 case CANCELAR_PREAPPROVAL, EXPIRAR_CHECKOUT -> processamento.executarCancelamentoContrato(op.getAssinaturaId(), op.getPedidoId());
                 case CONCILIAR_CRIACAO -> processamento.executarConciliacaoCriacao(op.getAssinaturaId());
+                case EMITIR_NFSE, CONSULTAR_DPS -> emissaoService.emitir(op.getNotaFiscalId(), null);
+                case CANCELAR_NFSE -> emissaoService.cancelar(op.getNotaFiscalId(), null);
+                case ENVIAR_EMAIL_NFSE -> envioService.executar(op);
                 default -> throw new IllegalStateException("Tipo de operacao sem executor: " + op.getTipo());
             }
             operacaoService.concluir(op.getId());
-        } catch (GatewayPagamento.RecusouException e) {
+        } catch (GatewayPagamento.RecusouException | EmissorNfse.RejeitadaException e) {
             LOG.warn("Operacao {} ({}) recusada: {}", op.getId(), op.getTipo(), e.getMessage());
             operacaoService.registrarFalha(op.getId(), "Recusada: " + e.getMessage(), true);
         } catch (RuntimeException e) {

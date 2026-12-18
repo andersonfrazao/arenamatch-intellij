@@ -1,8 +1,12 @@
 package br.com.arenamatch.jsf.beans;
 
+import br.com.arenamatch.dto.ArquivoDTO;
 import jakarta.faces.application.FacesMessage;
 import jakarta.faces.context.FacesContext;
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
+import org.primefaces.model.DefaultStreamedContent;
+import org.primefaces.model.StreamedContent;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.web.client.RestClientResponseException;
 
@@ -49,6 +53,16 @@ final class MensagemTela {
         } catch (IOException e) {
             adicionar(FacesMessage.SEVERITY_ERROR, "Erro", "Não foi possível abrir a página.");
         }
+    }
+
+    static StreamedContent arquivo(ArquivoDTO a) {
+        byte[] conteudo = a.conteudo() != null ? a.conteudo() : new byte[0];
+        return DefaultStreamedContent.builder()
+                .name(a.nome())
+                .contentType(a.contentType())
+                .contentLength((long) conteudo.length)
+                .stream(() -> new ByteArrayInputStream(conteudo))
+                .build();
     }
 
     static String parametro(String nome) {
