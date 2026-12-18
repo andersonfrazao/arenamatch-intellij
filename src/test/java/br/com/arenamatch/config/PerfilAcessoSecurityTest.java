@@ -1,6 +1,7 @@
 package br.com.arenamatch.config;
 
 import br.com.arenamatch.controller.AdminController;
+import br.com.arenamatch.controller.AdminLiberacaoVendaController;
 import br.com.arenamatch.controller.PartidaController;
 import br.com.arenamatch.service.*;
 import jakarta.servlet.Filter;
@@ -53,6 +54,8 @@ class PerfilAcessoSecurityTest {
     @Test void adminUsaAAdministracao() throws Exception {
         mvc.perform(get("/api/admin/parametros").header("Authorization", "Bearer " + TOKEN_ADMIN))
                 .andExpect(status().isOk());
+        mvc.perform(get("/api/admin/assinaturas/venda").header("Authorization", "Bearer " + TOKEN_ADMIN))
+                .andExpect(status().isOk());
     }
 
     @Test void timeNaoUsaAAdministracao() throws Exception {
@@ -61,7 +64,19 @@ class PerfilAcessoSecurityTest {
         mvc.perform(put("/api/admin/usuarios/2").header("Authorization", "Bearer " + TOKEN_TIME)
                         .contentType(MediaType.APPLICATION_JSON).content("{}"))
                 .andExpect(status().isForbidden());
+        // ARENA-119: abrir a venda e mexer nos pilotos é só do admin.
+        mvc.perform(get("/api/admin/assinaturas/venda").header("Authorization", "Bearer " + TOKEN_TIME))
+                .andExpect(status().isForbidden());
+        mvc.perform(put("/api/admin/assinaturas/venda").header("Authorization", "Bearer " + TOKEN_TIME)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"vendaHabilitada\":true}"))
+                .andExpect(status().isForbidden());
+        mvc.perform(post("/api/admin/assinaturas/venda/pilotos").header("Authorization", "Bearer " + TOKEN_TIME)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"usuarioId\":2}"))
+                .andExpect(status().isForbidden());
+        mvc.perform(delete("/api/admin/assinaturas/venda/pilotos/2").header("Authorization", "Bearer " + TOKEN_TIME))
+                .andExpect(status().isForbidden());
         verifyNoInteractions(context.getBean(AdminUsuarioService.class));
+        verifyNoInteractions(context.getBean(LiberacaoVendaService.class));
     }
 
     @Test void timeContinuaUsandoEndpointsDeTime() throws Exception {
@@ -77,11 +92,13 @@ class PerfilAcessoSecurityTest {
     }
 
     @Configuration @EnableWebMvc
-    @Import({SecurityConfig.class, JwtAuthenticationFilter.class, PartidaController.class, AdminController.class})
+    @Import({SecurityConfig.class, JwtAuthenticationFilter.class, PartidaController.class, AdminController.class,
+            AdminLiberacaoVendaController.class})
     static class Configuracao {
         @Bean JwtService jwtService() { return mock(JwtService.class); }
         @Bean PartidaService partidaService() { return mock(PartidaService.class); }
         @Bean AdminUsuarioService adminUsuarioService() { return mock(AdminUsuarioService.class); }
         @Bean AdminParametroSistemaService adminParametroSistemaService() { return mock(AdminParametroSistemaService.class); }
+        @Bean LiberacaoVendaService liberacaoVendaService() { return mock(LiberacaoVendaService.class); }
     }
 }

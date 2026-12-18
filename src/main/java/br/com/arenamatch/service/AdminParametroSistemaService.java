@@ -24,8 +24,10 @@ public class AdminParametroSistemaService {
 
     @Transactional(readOnly = true)
     public List<AdminParametroSistemaDTO> listarParametros() {
+        // ARENA-119: a venda só é aberta em Admin > Assinaturas > Venda, que confere o gateway antes.
         return parametroSistemaRepository.findAll()
                 .stream()
+                .filter(p -> !LiberacaoVendaService.PAGAMENTO_VENDA_HABILITADA.equals(p.getChave()))
                 .sorted((a, b) -> a.getChave().compareToIgnoreCase(b.getChave()))
                 .map(mapper::toDto)
                 .toList();
@@ -40,6 +42,9 @@ public class AdminParametroSistemaService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Valor do parametro nao pode ficar vazio.");
         }
 
+        if (LiberacaoVendaService.PAGAMENTO_VENDA_HABILITADA.equals(dto.getChave())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "A venda é aberta em Admin > Assinaturas > Venda.");
+        }
         ParametroSistema parametro = parametroSistemaRepository.findById(dto.getChave())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Parametro nao encontrado."));
 

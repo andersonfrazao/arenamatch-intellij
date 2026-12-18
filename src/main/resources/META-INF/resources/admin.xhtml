@@ -132,6 +132,10 @@
                                                 <span class="adm-campo-fixo" aria-labelledby="admExpiracaoRotulo">#{empty adminBean.usuarioSelecionado.dataExpiracao ? '—' : adminBean.usuarioSelecionado.dataExpiracao}</span>
                                             </div>
                                             <div class="am-field am-field--full">
+                                                <h:link outcome="/admin-assinaturas" styleClass="am-touch adm-link-assinatura">
+                                                    <f:param name="usuario" value="#{adminBean.usuarioSelecionado.id}"/>
+                                                    <i class="fas fa-star" aria-hidden="true"></i> Ver assinatura, pagamentos e estender teste
+                                                </h:link>
                                             </div>
                                         </div>
 

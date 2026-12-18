@@ -203,6 +203,8 @@ Trials expirados passam para `BASICO` e pagamento `EXPIRADO`, tanto na atualiza�
 
 `StatusPagamento` contém `TRIAL`, `PENDENTE`, `PAGO`, `ATRASADO`, `CANCELADO` e `EXPIRADO`. O modelo possui campos de gateway e assinatura externa. O controle de acesso está em `AssinaturaService`. Desde a ARENA-112, plano, status e data do `usuario` são a projeção de `concessao_acesso` (ver `ConcessaoAcessoService`). A cobrança (épico ARENA-60) usa `assinatura`, `cobranca`, `pagamento`, `pedido_cancelamento`, `ajuste_pagamento`, a caixa de entrada `evento_gateway` e a fila `operacao_pendente`; as notas fiscais usam `nota_fiscal_servico`, `nota_fiscal_documento` e `nota_fiscal_envio` (migrations V112.0 a V112.5). Os jobs ficam em `AgendadorAssinaturaJobs` (desligáveis com `PAGAMENTO_JOBS_HABILITADOS=false`).
 
+Liberação da venda (ARENA-119, migration V119.0): o admin abre a venda para todos ou escolhe contas piloto em Admin → Assinaturas → Venda. A chave fica em `parametro_sistema` (`PAGAMENTO_VENDA_HABILITADA`, fora da aba genérica de Parâmetros) e os pilotos em `piloto_venda`. `LiberacaoVendaService` é a única fonte de `vendaDisponivel` e só libera a venda com o gateway pronto: o simulado nunca vende em `PRODUCAO`, e o Mercado Pago exige `MP_ACCESS_TOKEN`, `MP_WEBHOOK_SECRET` e `MP_CONTA_RECEBEDORA`. Fechar a venda ou remover um piloto não afeta quem já assina.
+
 Os valores abaixo são os padrões do código e das migrations de parâmetros. A tabela `parametro_sistema` pode fornecer valores diferentes em cada ambiente.
 
 | Chave | Padrão |
@@ -219,6 +221,7 @@ Os valores abaixo são os padrões do código e das migrations de parâmetros. A
 | `DIAS_AVISO_VENCIMENTO_PIX` | 5,1 |
 | `MINUTOS_RECONCILIACAO` | 15 minutos |
 | `NFSE_EMISSAO_AUTOMATICA` | false |
+| `PAGAMENTO_VENDA_HABILITADA` | false (alterado só em Admin → Assinaturas → Venda) |
 | `DIAS_CONFIRMACAO_AUTOMATICA_PLACAR` | 3 dias |
 | `RAIO_MAXIMO_BUSCA_PLANO_BASICO_KM` | 10 km |
 
