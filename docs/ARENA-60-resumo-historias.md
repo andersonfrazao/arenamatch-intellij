@@ -74,7 +74,7 @@ A conta ADMIN só administra e a conta de time só joga.
   - emissor simulado e fila de emissão;
   - e-mail com PDF e XML;
   - desligada por padrão (`NFSE_EMISSAO_AUTOMATICA`).
-- **Cliente:** as notas aparecem na tela Minha assinatura.
+- **Cliente:** recebe a nota por e-mail (PDF e XML) quando ela é emitida ou importada. A tela Minha assinatura não mostra notas fiscais; o admin acompanha tudo em Admin → Notas fiscais.
 
 ## ARENA-116 — Cancelamento, desistência em 7 dias e reativação
 
