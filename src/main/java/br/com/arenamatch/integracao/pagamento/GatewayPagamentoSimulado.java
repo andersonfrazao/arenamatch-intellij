@@ -138,6 +138,17 @@ public class GatewayPagamentoSimulado implements GatewayPagamento {
     }
 
     @Override
+    public PixGerado criarPix(NovoPix novo) {
+        verificarDisponivel();
+        // Fica como um checkout avulso: o pagamento sai de simularCheckout (página do simulador ou admin).
+        checkouts.put(novo.referencia(), new NovoCheckout(novo.referencia(), novo.descricao(), novo.valor(), "BRL", true,
+                novo.expiraEm(), null, novo.urlNotificacao()));
+        String id = "SIM-PIX-" + sequencia.incrementAndGet();
+        return new PixGerado(id, "00020126580014BR.GOV.BCB.PIX0136SIMULADO-ARENA-MATCH-" + id + "5204000053039865802BR6304ABCD",
+                null, novo.expiraEm());
+    }
+
+    @Override
     public Devolucao devolver(String pagamentoId, BigDecimal valor, String chaveIdempotencia) {
         verificarDisponivel();
         Optional<Devolucao> repetida = devolucoes.values().stream()

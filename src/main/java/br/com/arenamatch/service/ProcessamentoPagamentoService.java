@@ -735,6 +735,18 @@ public class ProcessamentoPagamentoService {
         });
     }
 
+    /**
+     * Gateway recusou criar o checkout, o Pix ou o contrato: nada foi criado lá, então não existe pagamento tardio
+     * possível e a cobrança é cancelada junto (no checkout abandonado ela fica ABERTA, ver {@link #expirar}).
+     */
+    public void expirarRecusado(Assinatura a, OrigemHistorico origem) {
+        expirar(a, origem);
+        cobrancaRepository.findByAssinaturaIdAndEstadoOrderBySequenciaAsc(a.getId(), EstadoCobranca.ABERTA).forEach(c -> {
+            c.setEstado(EstadoCobranca.CANCELADA);
+            cobrancaRepository.save(c);
+        });
+    }
+
     public void cancelarCobrancasFuturas(Assinatura a) {
         cobrancaRepository.findByAssinaturaIdAndEstadoOrderBySequenciaAsc(a.getId(), EstadoCobranca.ABERTA).forEach(c -> {
             if (c.getSequencia() > 1 || a.getEstado() != EstadoAssinatura.PENDENTE) {

@@ -10,6 +10,7 @@ import br.com.arenamatch.dto.OfertasDTO;
 import br.com.arenamatch.dto.PreviaCancelamentoDTO;
 import br.com.arenamatch.dto.ProtocoloDTO;
 import br.com.arenamatch.dto.SimulacaoPagamentoDTO;
+import br.com.arenamatch.dto.PixDTO;
 import br.com.arenamatch.dto.SituacaoCheckoutDTO;
 import br.com.arenamatch.dto.SolicitacaoCancelamentoDTO;
 import java.util.ArrayList;
@@ -61,6 +62,11 @@ public class AssinaturaClient {
     public SituacaoCheckoutDTO situacao(String referencia) {
         return restClient.get().uri("/api/assinaturas/checkout/{ref}/situacao", referencia).retrieve()
                 .body(SituacaoCheckoutDTO.class);
+    }
+
+    /** Pix na nossa tela (ARENA-123). */
+    public PixDTO pix(String referencia) {
+        return restClient.get().uri("/api/assinaturas/pix/{ref}", referencia).retrieve().body(PixDTO.class);
     }
 
     public CheckoutDTO pagarProximoPeriodo() {

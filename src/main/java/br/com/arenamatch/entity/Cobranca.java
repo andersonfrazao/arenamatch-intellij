@@ -66,6 +66,14 @@ public class Cobranca {
     @Column(name = "checkout_expira_em")
     private LocalDateTime checkoutExpiraEm;
 
+    /** Pix na nossa tela (ARENA-123): código copia e cola do Pix gerado. */
+    @Column(name = "pix_copia_cola", columnDefinition = "TEXT")
+    private String pixCopiaCola;
+
+    /** Pix na nossa tela (ARENA-123): imagem PNG do QR Code, em base64. */
+    @Column(name = "pix_qr_base64", columnDefinition = "TEXT")
+    private String pixQrBase64;
+
     @Column(name = "fatura_externa", length = 60)
     private String faturaExterna;
 

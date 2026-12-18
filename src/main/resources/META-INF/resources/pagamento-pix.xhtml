@@ -1,0 +1,100 @@
+<ui:composition xmlns="http://www.w3.org/1999/xhtml"
+                xmlns:h="http://xmlns.jcp.org/jsf/html"
+                xmlns:f="http://xmlns.jcp.org/jsf/core"
+                xmlns:ui="http://xmlns.jcp.org/jsf/facelets"
+                xmlns:p="http://primefaces.org/ui"
+                xmlns:pt="http://xmlns.jcp.org/jsf/passthrough"
+                template="/WEB-INF/template/layout.xhtml">
+
+    <ui:define name="tituloPagina">Pagamento via Pix</ui:define>
+    <ui:define name="subtituloPagina">Arena Match PRO</ui:define>
+
+    <ui:define name="conteudo">
+        <!-- ARENA-123: Pix na nossa tela. O código copia e cola e o QR Code vêm da API (/api/assinaturas/pix/{ref});
+             a tela consulta a situação a cada 5 s. O acesso só é liberado pelo pagamento confirmado no backend.
+             Estilos em css/assinatura.css (prefixo assinatura-pix-). -->
+        <h:outputStylesheet library="css" name="assinatura.css"/>
+        <script src="#{request.contextPath}/js/assinatura-pix.js?v=123"></script>
+
+        <h:form id="formPix" styleClass="assinatura">
+            <p:growl id="msgs" showDetail="true" life="7000"/>
+            <!-- O painel só é redesenhado quando a situação muda (o Bean pede), para não apagar a seleção do código. -->
+            <p:poll interval="5" listener="#{pagamentoPixBean.consultar}" process="@this" update="msgs"
+                    stop="#{pagamentoPixBean.finalizado}" widgetVar="pollPix"/>
+
+            <h:panelGroup id="painel" layout="block" styleClass="am-card assinatura-retorno assinatura-pix" pt:aria-live="polite">
+                <ui:fragment rendered="#{pagamentoPixBean.aguardando}">
+                    <h2 class="assinatura-titulo">Pague com Pix</h2>
+                    <p class="assinatura-pix-valor">#{pagamentoPixBean.valorTexto}</p>
+
+                    <ui:fragment rendered="#{pagamentoPixBean.temQrCode}">
+                        <img class="assinatura-pix-qr" src="#{pagamentoPixBean.qrCodeImagem}"
+                             alt="QR Code do Pix de #{pagamentoPixBean.valorTexto}" width="220" height="220"/>
+                    </ui:fragment>
+
+                    <div class="assinatura-pix-codigo am-field">
+                        <label for="pixCodigo" class="am-field-label">Código Pix copia e cola</label>
+                        <textarea id="pixCodigo" class="assinatura-pix-texto" readonly="readonly" rows="3"
+                                  aria-describedby="pixCopiado">#{pagamentoPixBean.pix.copiaECola}</textarea>
+                        <p:commandButton type="button" value="Copiar código" icon="fas fa-copy"
+                                         onclick="AmPix.copiar(this); return false;"
+                                         styleClass="ui-button-success font-bold assinatura-pix-copiar"/>
+                        <span id="pixCopiado" class="assinatura-pix-copiado" role="status" aria-live="polite"></span>
+                    </div>
+
+                    <ol class="assinatura-pix-passos">
+                        <li>Copie o código e abra o app do seu banco, em <strong>Pix copia e cola</strong> (ou leia o QR Code).</li>
+                        <li>Cole o código e confirme o pagamento.</li>
+                        <li>Volte para esta página: o PRO é liberado assim que o pagamento for confirmado.</li>
+                    </ol>
+
+                    <p class="assinatura-pix-aguardando">
+                        <i class="fas fa-spinner fa-spin" aria-hidden="true"></i>
+                        Aguardando o pagamento. Válido até #{pagamentoPixBean.validadeTexto}.
+                    </p>
+
+                    <ui:fragment rendered="#{pagamentoPixBean.pix.simulador}">
+                        <p class="assinatura-ajuda">Ambiente de teste: o código acima é fictício.
+                            <a class="assinatura-link" href="pagamento-simulado.xhtml?ref=#{pagamentoPixBean.referencia}">Simular o pagamento</a></p>
+                    </ui:fragment>
+                </ui:fragment>
+
+                <ui:fragment rendered="#{pagamentoPixBean.situacao eq 'CONFIRMADO'}">
+                    <i class="fas fa-circle-check assinatura-retorno-icone assinatura-retorno-icone--ok" aria-hidden="true"></i>
+                    <h2 class="assinatura-titulo">Pagamento confirmado!</h2>
+                    <!-- O topo e o menu foram desenhados com o plano antigo; uma recarga mostra o PRO. -->
+                    <h:outputScript rendered="#{pagamentoPixBean.recarregarTopo}">window.location.replace(window.location.href);</h:outputScript>
+                    <p class="assinatura-descricao">Seus recursos PRO estão liberados#{empty pagamentoPixBean.acessoAteTexto ? '' : ' até '.concat(pagamentoPixBean.acessoAteTexto)}.
+                        Você vai receber a confirmação por e-mail.</p>
+                    <div class="am-actions am-actions--inline">
+                        <p:button value="Ver minha assinatura" outcome="/minha-assinatura" icon="fas fa-star" styleClass="ui-button-success"/>
+                        <p:button value="Ir para a agenda" outcome="/minha-agenda" icon="far fa-calendar-alt" styleClass="ui-button-outlined"/>
+                    </div>
+                </ui:fragment>
+
+                <ui:fragment rendered="#{pagamentoPixBean.situacao eq 'EXPIRADO'}">
+                    <i class="fas fa-clock assinatura-retorno-icone assinatura-retorno-icone--erro" aria-hidden="true"></i>
+                    <h2 class="assinatura-titulo">Este Pix venceu</h2>
+                    <p class="assinatura-descricao">Não pague este código. Gere um novo Pix em "Minha assinatura".</p>
+                    <div class="am-actions am-actions--inline">
+                        <p:button value="Minha assinatura" outcome="/minha-assinatura" icon="fas fa-star"/>
+                    </div>
+                </ui:fragment>
+
+                <ui:fragment rendered="#{pagamentoPixBean.demorando}">
+                    <p class="assinatura-descricao">Ainda não recebemos a confirmação. Se você já pagou, não precisa pagar de
+                        novo: assim que o Mercado Pago confirmar, o PRO é liberado e você recebe um e-mail.</p>
+                </ui:fragment>
+
+                <ui:fragment rendered="#{pagamentoPixBean.erroCarregamento}">
+                    <i class="fas fa-triangle-exclamation assinatura-retorno-icone assinatura-retorno-icone--erro" aria-hidden="true"></i>
+                    <h2 class="assinatura-titulo">Não foi possível mostrar o Pix</h2>
+                    <div class="am-actions am-actions--inline">
+                        <p:button value="Minha assinatura" outcome="/minha-assinatura" icon="fas fa-star"/>
+                    </div>
+                </ui:fragment>
+            </h:panelGroup>
+        </h:form>
+
+    </ui:define>
+</ui:composition>

@@ -107,7 +107,8 @@ public class SimuladorPagamentoService {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
                     "O simulador não conhece este pagamento (o estado do simulador se perde ao reiniciar o app). Gere um novo link.");
         }
-        return properties.getRetornoUrlEfetiva() + "?ref=" + a.getReferencia();
+        // Pix (ARENA-123): volta para a página do Pix, que mostra a confirmação. Cartão: página de retorno.
+        return a.isCartao() ? "assinatura-retorno.xhtml?ref=" + a.getReferencia() : "pagamento-pix.xhtml?ref=" + refGateway;
     }
 
     /** Ações do admin sobre um usuário (renovação, estorno, contestação, cancelamento na conta, relógio). */

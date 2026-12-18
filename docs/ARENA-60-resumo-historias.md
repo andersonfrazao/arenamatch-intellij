@@ -10,7 +10,7 @@ Para usar as integrações reais, basta configurar as credenciais em variável d
 
 Há uma branch por história, empilhadas nesta ordem:
 
-`ARENA-121` → `ARENA-112` → `ARENA-113` → `ARENA-114` → `ARENA-115` → `ARENA-110` → `ARENA-116` → `ARENA-119` → `ARENA-122`
+`ARENA-121` → `ARENA-112` → `ARENA-113` → `ARENA-114` → `ARENA-115` → `ARENA-110` → `ARENA-116` → `ARENA-119` → `ARENA-122` → `ARENA-123`
 
 Cada branch contém só o commit da sua história e passa nos testes sozinha. A última reúne tudo. Versão no login: **0.26.0** na ARENA-121 e **0.27.0** a partir da ARENA-112.
 
@@ -113,6 +113,15 @@ A conta ADMIN só administra e a conta de time só joga.
 - **Só crédito**, sem parcelamento. Nova variável `MP_PUBLIC_KEY` (chave pública, não é segredo).
 - **Sem cobrança dupla:** um contrato de cartão já criado nunca é recriado.
 - **Simulado:** "cartão de teste" aprovado ou recusado no lugar do formulário.
+
+## ARENA-123 — Pix na nossa tela
+
+- **Sem página do Mercado Pago:** "Gerar Pix" cria o pagamento direto no Mercado Pago (`POST /v1/payments`, `payment_method_id=pix`) e abre a página "Pagamento via Pix" (`pagamento-pix.xhtml?ref=<cobrança>`), com o QR Code, o código copia e cola, o botão "Copiar código", o valor e a validade.
+- **Confirmação:** a página consulta a situação a cada 5 s (até 30 min) e mostra "Pagamento confirmado" quando o pagamento chega. O acesso continua liberado só pelo pagamento confirmado (webhook ou sincronização).
+- **Mesmo código:** o código e o QR Code ficam na cobrança (migration `V123.0`). Sair e voltar mostra o mesmo Pix enquanto ele valer; vencido, a página orienta a gerar outro.
+- **Vale para a contratação e para o próximo período.**
+- **Simulado:** código fictício e link "Simular o pagamento".
+- **Pré-requisito em produção:** chave Pix cadastrada na conta PJ do Mercado Pago. O sandbox não cria Pix com as credenciais das contas de teste ("Unauthorized use of live credentials").
 
 ## Fora desta entrega
 
